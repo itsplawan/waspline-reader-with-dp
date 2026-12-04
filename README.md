@@ -1,0 +1,229 @@
+# Decreased Productivity + WaspLine Reader
+
+Cloak a page, read it with a WaspLine colour gradient, and open PDFs in a
+bundled reader that offers both the original page layout and a clean
+continuous text view.
+
+This is a personal, Manifest V3 fork that combines:
+
+- **[Decreased Productivity](https://github.com/andryou/Decreased-Productivity)** -
+  a consistent cloak for backgrounds, text, links, tables, and images.
+- **[WaspLine Reader](https://github.com/corollari/waspline-reader)** -
+  colour-gradient reading support, rebuilt here as a reversible content script.
+- **[PDF.js](https://mozilla.github.io/pdf.js/)** - a bundled PDF reader with
+  layout and text views, both with WaspLine gradients.
+
+MV3 means it loads in current Chrome, Edge, Brave, and Vivaldi. No build step is
+required to use it.
+
+## Screenshots
+
+| Light cloak + WaspLine | Dark cloak + auto contrast |
+| --- | --- |
+| ![Article with blue-to-red WaspLine gradients on a light cloak](screenshots/article-light.png) | ![The same article on a dark cloak with adjusted gradients](screenshots/article-dark.png) |
+
+<img src="screenshots/options-waspline.png" alt="The WaspLine options tab with preview and PDF settings" width="560">
+
+| PDF page layout | PDF clean text |
+| --- | --- |
+| ![PDF page layout with gradient text layer](screenshots/pdf-layout.png) | ![Continuous text view of the same PDF with gradients](screenshots/pdf-text.png) |
+
+## Features
+
+- **Cloak any page** with a consistent background, text colour, link colour, and
+  optional image treatment.
+- **WaspLine gradients** over readable text, with full per-character rendering
+  or a lighter fast mode.
+- **One hotkey for both**: `Ctrl+Shift+K` toggles the cloak and WaspLine
+  together when "Apply With Cloak" is on.
+- **WaspLine on demand**: `Ctrl+Shift+L` toggles gradients without changing the
+  cloak.
+- **PDF auto-open**: PDF links open in the bundled reader instead of the
+  browser viewer, with domain exceptions and attachment detection.
+- **Two PDF views**: the original page layout with a selectable text layer, and
+  a clean continuous text view for long-form reading.
+- **Dark reading**: inverted PDF pages and a dark reader theme derived from your
+  cloak colours.
+- **Local settings**: no account, no sync service, and no analytics.
+
+## Install (unpacked)
+
+1. Open the extensions page for your browser:
+   - Chrome: `chrome://extensions`
+   - Edge: `edge://extensions`
+   - Brave: `brave://extensions`
+   - Vivaldi: `vivaldi://extensions`
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and select the `extension` folder from this
+   repository.
+4. Pin the extension if you want the toolbar icon.
+
+After changing files, click **Reload** on the extension card and refresh open
+tabs. Release zips contain the contents of the `extension` folder at the
+archive root, so they can be unpacked and loaded the same way.
+
+## Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+Shift+K` | Toggle the DP cloak and WaspLine together (when "Apply With Cloak" is on) |
+| `Ctrl+Shift+L` | Toggle WaspLine alone |
+| `Alt+P` | Toggle Paranoid mode |
+
+Every shortcut is configurable in **Options -> General / WaspLine** using the
+**Record** buttons.
+
+Edge may reserve `Ctrl+Shift+K` for **Duplicate Tab**. If it does, either record
+a different DP hotkey in Options, or remap Edge's Duplicate Tab shortcut (for
+example to `Alt+X`) in Edge's shortcut settings.
+
+## WaspLine settings
+
+Open **Options -> WaspLine**:
+
+- **Enable WaspLine** - master switch.
+- **Apply With Cloak** - when on, the cloak hotkey applies and removes both.
+- **WaspLine Hotkey** - defaults to `Ctrl+Shift+L` and can be re-recorded.
+- **Rendering Mode**:
+  - **Full (line-aware)** - per-character gradients grouped by visual line,
+    closest to WaspLine. Best for articles.
+  - **Fast** - one CSS gradient per block. Much lighter for heavy, dynamic,
+    or very long pages.
+- **Gradient Length** - how far the gradient reaches across each line.
+- **Gradient Colors** - start and end colours.
+- **Text Color** - the fade-out colour at the end of a line.
+- **Use DP Text Color** - derive that fade colour from the cloak text colour.
+- **Auto Contrast** - lighten gradient colours on dark cloaks so they remain
+  readable.
+- **Include Headings** - apply gradients to `h1`-`h6` as well as body text.
+- **Preview** - a live sample inside the options page.
+
+Code blocks, form controls, and other non-prose content are skipped. WaspLine
+is reversible: turning it off restores the original DOM and text.
+
+When you turn WaspLine off with `Ctrl+Shift+L` in a cloaked tab, that tab keeps
+WaspLine off across navigation. Re-cloaking the tab clears the override.
+
+## PDF reader
+
+With **Open PDFs Automatically** enabled, top-level PDF navigations open in the
+bundled reader. This covers `.pdf` URLs and responses served as
+`application/pdf`, including URLs without a `.pdf` extension.
+
+- **PDF Exceptions** - one domain per line. Matching domains keep the browser's
+  normal PDF viewer.
+- **Skip Attachments** - do not intercept PDFs sent with
+  `Content-Disposition: attachment`.
+- **Default PDF View** - start in **Page layout** or **Clean text**.
+
+The reader toolbar provides:
+
+- Page navigation, zoom, and **Fit** width.
+- **Layout** and **Text** views.
+- **WaspLine** and **Invert** toggles.
+- **Open local PDF** for a file picker, plus drag and drop anywhere on the page.
+- **Open original**, which bypasses PDF auto-open for one tab so the browser's
+  normal viewer handles the file.
+- A password prompt for encrypted PDFs and an error panel for network or
+  malformed files.
+
+Inside the reader, `Ctrl+Shift+K` toggles the WaspLine gradient and
+`Ctrl+Shift+L` switches between **Layout** and **Text**.
+
+Scanned PDFs have no text layer, so the layout view shows the page image and the
+text view cannot extract prose. PDF forms, signatures, and annotations are
+read-only here; use **Open original** for those.
+
+## Privacy
+
+The extension does not collect, transmit, or sell data. Settings stay in
+`chrome.storage.local`; per-tab state stays in `chrome.storage.session`; page
+text, PDFs, and local files are processed inside the browser. Network requests
+are only those the browser already makes for the page or PDF you opened. There
+is no analytics, telemetry, account, or remote code.
+
+See [PRIVACY.md](PRIVACY.md) for the full permission rationale.
+
+## Migrating from Decreased Productivity
+
+This unpacked build has a different extension ID from the Chrome Web Store
+version, so old `localStorage` settings do not transfer automatically. If you
+used the original DP:
+
+1. Open the original DP **Options -> Import/Export Settings** and copy the
+   export text.
+2. Open this fork's **Options -> Import/Export Settings**, paste the export into
+   Import, and click **Import**.
+3. Check cloak colours, hotkeys, and site lists.
+
+Settings already stored by this fork are read from `chrome.storage.local` and
+are also available through the same Import/Export tab.
+
+## Development
+
+Requirements: Node 22+ for the test scripts, and Edge or Chrome for the browser
+tests. The extension itself has no build step.
+
+```
+extension/         loadable MV3 extension
+test/              fixture server, fixtures, CDP smoke test, screenshot script
+screenshots/       README images
+build.ps1          packages extension/ into dist/
+_src/              upstream archives and vendor sources (git-ignored)
+dist/              build output (git-ignored)
+```
+
+Build the uploadable zip:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+```
+
+The zip is written to `dist/decreased-productivity-waspline-<version>.zip`.
+The manifest version is the single source of truth for the filename.
+
+Run the manual browser tests:
+
+```powershell
+node test/make-pdf.mjs
+node test/serve.mjs
+# in another terminal, launch Edge or Chrome with --load-extension and
+# --remote-debugging-port, then:
+$env:PORT = "9450"
+node test/e2e.mjs
+```
+
+`test/e2e.mjs` detects the unpacked extension ID from the running service
+worker, so it is not tied to one machine. It checks WaspLine apply/reset,
+cloak integration, options persistence, PDF routing, gradients, dark mode, and
+console errors. `test/screenshots.mjs` regenerates the images above. See
+[test/README.md](test/README.md) for the full launch commands.
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which packages the
+extension and attaches the zip to a GitHub release. Pushes and pull requests run
+`.github/workflows/build.yml` to validate the manifest and upload a build
+artifact.
+
+## Limitations
+
+- Only top-level PDF navigations are intercepted. PDFs embedded in a page stay
+  with the page.
+- WaspLine works on normal DOM text. Shadow DOM, canvas text, and cross-origin
+  iframes are not covered.
+- Very dynamic pages may need **Fast** mode or a reload after the page settles.
+- The reader depends on the PDF's text layer. Scanned documents need OCR before
+  the text view is useful.
+- Decreased Productivity upstream has no explicit license file. See
+  [NOTICE.md](NOTICE.md) before redistributing.
+
+## Credits and licenses
+
+- **Decreased Productivity** by Andrew Y. - upstream has no explicit license
+  file; this remains a personal/local build unless you have permission from the
+  author.
+- **WaspLine Reader** by corollari - [Unlicense](https://github.com/corollari/waspline-reader/blob/master/LICENSE).
+- **PDF.js** by Mozilla and contributors - [Apache-2.0](https://github.com/mozilla/pdf.js/blob/master/LICENSE).
+- Wasp icon from Icons8's free icon collection.
+
+See [NOTICE.md](NOTICE.md) for the full attribution and license notes, and
+[CHANGELOG.md](CHANGELOG.md) for release history.

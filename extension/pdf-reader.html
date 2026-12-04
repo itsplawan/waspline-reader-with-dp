@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WaspLine PDF Reader</title>
+<link rel="stylesheet" href="pdf-reader.css">
+</head>
+<body>
+	<!-- Sticky reader toolbar -->
+	<header id="toolbar" class="toolbar" role="toolbar" aria-label="PDF reader controls">
+		<div class="tb-brand" title="WaspLine PDF Reader">
+			<span class="tb-brand-mark" aria-hidden="true">≋</span>
+			<span class="tb-brand-text">WaspLine PDF</span>
+		</div>
+
+		<!-- Page navigation -->
+		<div class="tb-group" role="group" aria-label="Page navigation">
+			<button id="prevPage" class="btn icon" type="button" aria-label="Previous page" title="Previous page (PageUp)">‹</button>
+			<input id="pageNum" class="page-input" type="number" min="1" value="1" aria-label="Current page number" title="Jump to page">
+			<span id="pageCount" class="page-count" aria-hidden="true">/ 0</span>
+			<button id="nextPage" class="btn icon" type="button" aria-label="Next page" title="Next page (PageDown)">›</button>
+		</div>
+
+		<!-- Zoom -->
+		<div class="tb-group" role="group" aria-label="Zoom">
+			<button id="zoomOut" class="btn icon" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+			<span id="zoomLevel" class="zoom-level" aria-live="off">100%</span>
+			<button id="zoomIn" class="btn icon" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+			<button id="fitWidth" class="btn" type="button" aria-label="Fit page width" title="Fit width">Fit</button>
+		</div>
+
+		<!-- View switch -->
+		<div class="tb-group seg" role="group" aria-label="View mode">
+			<button id="viewLayout" class="btn seg-btn" type="button" aria-pressed="true" title="Layout view (Ctrl+Shift+L)">Layout</button>
+			<button id="viewText" class="btn seg-btn" type="button" aria-pressed="false" title="Text view (Ctrl+Shift+L)">Text</button>
+		</div>
+
+		<!-- Effects -->
+		<div class="tb-group" role="group" aria-label="Reading effects">
+			<button id="waspToggle" class="btn toggle" type="button" aria-pressed="true" title="Toggle WaspLine reading gradient (Ctrl+Shift+K)">WaspLine</button>
+			<button id="darkToggle" class="btn toggle" type="button" aria-pressed="false" title="Toggle dark / inverted reading">Invert</button>
+		</div>
+
+		<!-- Source actions -->
+		<div class="tb-group tb-right" role="group" aria-label="Document source">
+			<button id="openLocal" class="btn" type="button" aria-label="Open a local PDF file">Open local PDF</button>
+			<a id="openOriginal" class="btn link" href="#" target="_blank" rel="noopener" hidden>Open original</a>
+			<input id="fileInput" class="visually-hidden" type="file" accept="application/pdf" aria-label="Choose a PDF file">
+		</div>
+
+		<div id="status" class="status" role="status" aria-live="polite"></div>
+	</header>
+
+	<!-- Scrollable document area -->
+	<main id="viewer" class="viewer" tabindex="0" aria-label="PDF document">
+		<div id="layoutView" class="layout-view" hidden></div>
+		<div id="textView" class="text-view" hidden></div>
+
+		<!-- Shown when there is nothing to display yet -->
+		<div id="emptyState" class="empty-state">
+			<div class="empty-card">
+				<div class="empty-logo" aria-hidden="true">≋</div>
+				<h1>WaspLine PDF Reader</h1>
+				<p id="emptyMsg">Open a PDF to start reading with the WaspLine effect.</p>
+				<div class="empty-actions">
+					<button id="emptyOpen" class="btn primary" type="button">Open PDF</button>
+					<a id="emptyOriginal" class="btn link" href="#" target="_blank" rel="noopener" hidden>Open original</a>
+				</div>
+				<p class="hint">…or drag &amp; drop a PDF file anywhere on this page.</p>
+			</div>
+		</div>
+
+		<!-- Start gate for pdfAutoOpen = false -->
+		<div id="startPanel" class="empty-state" hidden>
+			<div class="empty-card">
+				<h1>Ready to read</h1>
+				<p id="startMsg">This PDF is loaded but automatic opening is disabled.</p>
+				<div class="empty-actions">
+					<button id="startLoad" class="btn primary" type="button">Load PDF</button>
+					<a id="startOriginal" class="btn link" href="#" target="_blank" rel="noopener" hidden>Open original</a>
+				</div>
+			</div>
+		</div>
+
+		<!-- Central loading indicator -->
+		<div id="loadingPanel" class="loading-panel" hidden>
+			<div class="spinner" aria-hidden="true"></div>
+			<div id="loadingText">Loading PDF…</div>
+		</div>
+
+		<!-- Friendly error surface (corrupt / network / password) -->
+		<div id="errorPanel" class="empty-state" hidden>
+			<div class="empty-card error">
+				<div class="error-icon" aria-hidden="true">!</div>
+				<h1 id="errorTitle">Could not open this PDF</h1>
+				<p id="errorMsg"></p>
+				<div class="empty-actions">
+					<button id="retryBtn" class="btn primary" type="button" hidden>Retry</button>
+					<a id="errorOriginal" class="btn link" href="#" target="_blank" rel="noopener">Open original</a>
+					<button id="errorLocal" class="btn" type="button">Open local PDF</button>
+				</div>
+			</div>
+		</div>
+	</main>
+
+	<!-- Drag & drop overlay -->
+	<div id="dropOverlay" class="drop-overlay" hidden aria-hidden="true">
+		<div class="drop-card">Drop PDF to open</div>
+	</div>
+
+	<script type="module" src="js/pdf-reader.js"></script>
+</body>
+</html>

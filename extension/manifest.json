@@ -1,0 +1,71 @@
+{
+  "manifest_version": 3,
+  "name": "Decreased Productivity + WaspLine Reader",
+  "version": "0.47.0",
+  "description": "Discreetly surf the web with color-gradient reading. Cloak pages, apply WaspLine gradients, and read PDFs with both.",
+  "default_locale": "en",
+  "minimum_chrome_version": "120",
+  "icons": {
+    "16": "img/icon16.png",
+    "24": "img/icon24.png",
+    "32": "img/icon32.png",
+    "48": "img/icon48.png",
+    "128": "img/icon128.png"
+  },
+  "action": {
+    "default_icon": "img/addressicon/coffee.png",
+    "default_title": "Decreased Productivity"
+  },
+  "background": {
+    "service_worker": "js/background.js"
+  },
+  "content_scripts": [
+    {
+      "all_frames": true,
+      "js": [
+        "js/jquery.js",
+        "js/keypress-2.1.4.min.js",
+        "js/waspline.js",
+        "js/dp.js"
+      ],
+      "matches": ["http://*/*", "https://*/*"],
+      "run_at": "document_start"
+    }
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "scripting",
+    "storage",
+    "tabs",
+    "unlimitedStorage",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*",
+    "file:///*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "pdf-reader.html",
+        "pdf-reader.css",
+        "js/pdf-reader.js",
+        "vendor/pdfjs/build/pdf.worker.mjs",
+        "vendor/pdfjs/cmaps/*",
+        "vendor/pdfjs/standard_fonts/*",
+        "vendor/pdfjs/wasm/*",
+        "vendor/pdfjs/iccs/*"
+      ],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+# Build output
+dist/
+*.zip
+
+# Upstream archives and extracted dependency sources
+_src/
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log

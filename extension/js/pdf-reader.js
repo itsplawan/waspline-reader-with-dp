@@ -1,0 +1,1542 @@
+// ============================================================================
+// WaspLine PDF Reader
+// A full-page PDF.js reader for the DP / WaspLine extension.
+//
+// - Layout view : canvas + PDF.js text layer, rendered lazily.
+// - Text view   : extracted text rebuilt into a clean long-form article.
+// - WaspLine    : per-line gradient applied on top of the text.
+//
+// This file is an ES module loaded from pdf-reader.html (MV3 CSP safe: no
+// inline scripts, no eval, no remote assets). All UI strings are local.
+// ============================================================================
+
+import * as pdfjsLib from "../vendor/pdfjs/build/pdf.mjs";
+
+// ---------------------------------------------------------------------------
+// PDF.js worker + asset paths (extension-local, same origin)
+// ---------------------------------------------------------------------------
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+	chrome.runtime.getURL("vendor/pdfjs/build/pdf.worker.mjs");
+
+const PDF_ASSETS = {
+	cMapUrl: chrome.runtime.getURL("vendor/pdfjs/cmaps/"),
+	cMapPacked: true,
+	standardFontDataUrl: chrome.runtime.getURL("vendor/pdfjs/standard_fonts/"),
+	wasmUrl: chrome.runtime.getURL("vendor/pdfjs/wasm/"),
+	iccUrl: chrome.runtime.getURL("vendor/pdfjs/iccs/"),
+	useWorkerFetch: false,
+	withCredentials: true,
+};
+
+// ---------------------------------------------------------------------------
+// Settings (chrome.storage.local) with DP / WaspLine defaults
+// ---------------------------------------------------------------------------
+const STORAGE_DEFAULTS = {
+	s_bg: "FFFFFF",
+	s_text: "000000",
+	s_link: "000099",
+	s_table: "cccccc",
+	font: "Arial",
+	customfont: "",
+	fontsize: "12",
+	wpEnable: true,
+	wpColor1: "#0000FF",
+	wpColor2: "#FF0000",
+	wpTextColor: "#000000",
+	wpUseDpText: true,
+	wpGradientSize: 50,
+	wpAutoContrast: true,
+	wpMode: "full",
+	pdfDefaultView: "layout",
+	pdfDark: false,
+	pdfAutoOpen: true,
+};
+
+// Live settings object (mutated by storage.onChanged)
+const settings = Object.assign({}, STORAGE_DEFAULTS);
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+const state = {
+	pdf: null,
+	numPages: 0,
+	loadingTask: null,
+	renderToken: 0,
+	layoutToken: 0,
+	scale: 1,
+	view: "layout", // "layout" | "text"
+	waspOn: true,
+	dark: false,
+	dims: [], // 1-based: { w, h } in PDF points (scale 1)
+	defaultDims: { w: 612, h: 792 },
+	layout: { entries: [], observer: null },
+	text: { entries: [], observer: null, cache: new Map() },
+	objectUrl: null,
+	srcUrl: "",
+	zoomBasePx: 12,
+};
+
+// Small convenience DOM references
+const $ = (id) => document.getElementById(id);
+const el = {
+	prevPage: $("prevPage"),
+	nextPage: $("nextPage"),
+	pageNum: $("pageNum"),
+	pageCount: $("pageCount"),
+	zoomOut: $("zoomOut"),
+	zoomIn: $("zoomIn"),
+	zoomLevel: $("zoomLevel"),
+	fitWidth: $("fitWidth"),
+	viewLayout: $("viewLayout"),
+	viewText: $("viewText"),
+	waspToggle: $("waspToggle"),
+	darkToggle: $("darkToggle"),
+	openLocal: $("openLocal"),
+	openOriginal: $("openOriginal"),
+	fileInput: $("fileInput"),
+	status: $("status"),
+	viewer: $("viewer"),
+	layoutView: $("layoutView"),
+	textView: $("textView"),
+	emptyState: $("emptyState"),
+	emptyMsg: $("emptyMsg"),
+	emptyOpen: $("emptyOpen"),
+	emptyOriginal: $("emptyOriginal"),
+	startPanel: $("startPanel"),
+	startMsg: $("startMsg"),
+	startLoad: $("startLoad"),
+	startOriginal: $("startOriginal"),
+	loadingPanel: $("loadingPanel"),
+	loadingText: $("loadingText"),
+	errorPanel: $("errorPanel"),
+	errorTitle: $("errorTitle"),
+	errorMsg: $("errorMsg"),
+	retryBtn: $("retryBtn"),
+	errorOriginal: $("errorOriginal"),
+	errorLocal: $("errorLocal"),
+	dropOverlay: $("dropOverlay"),
+};
+
+// ===========================================================================
+// Generic helpers
+// ===========================================================================
+
+/** Robustly read the ?file= parameter (value may be raw or percent-encoded). */
+function getFileParam() {
+	const search = location.search;
+	if (!search) return "";
+	const raw = search.startsWith("?file=")
+		? search.slice(6)
+		: new URLSearchParams(search).get("file") || "";
+	// DNR redirects pass the original URL raw; manual links pass an encoded
+	// URL. Only decode when the scheme itself is encoded, so we do not mangle
+	// intentional %xx escapes inside an already-raw URL.
+	if (/^(?:https?|file)%3A/i.test(raw)) {
+		try {
+			return decodeURIComponent(raw);
+		} catch {
+			return raw;
+		}
+	}
+	return raw;
+}
+
+/** Promise wrapper around chrome.storage.local.get with defaults applied. */
+function storageGet(defaults) {
+	return new Promise((resolve) => {
+		try {
+			if (globalThis.chrome && chrome.storage && chrome.storage.local) {
+				chrome.storage.local.get(defaults, (res) =>
+					resolve(Object.assign({}, defaults, res || {}))
+				);
+			} else {
+				resolve(Object.assign({}, defaults));
+			}
+		} catch {
+			resolve(Object.assign({}, defaults));
+		}
+	});
+}
+
+function sessionGet(key) {
+	try {
+		return sessionStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+function sessionSet(key, value) {
+	try {
+		sessionStorage.setItem(key, value);
+	} catch {
+		/* ignore */
+	}
+}
+
+function isTrue(value) {
+	return value === true || value === "true" || value === 1 || value === "1";
+}
+
+function clamp(v, lo, hi) {
+	return Math.min(hi, Math.max(lo, v));
+}
+
+function setStatus(msg) {
+	el.status.textContent = msg || "";
+}
+
+// ===========================================================================
+// Colour helpers (WaspLine gradient + auto-contrast)
+// ===========================================================================
+
+/** Parse "#RRGGBB", "#RGB", "RRGGBB" or "rgb(...)" into {r,g,b}. */
+function parseColor(input, fallback) {
+	if (input == null) return fallback;
+	let s = String(input).trim();
+	if (!s) return fallback;
+	if (s[0] === "#") s = s.slice(1);
+	if (/^[0-9a-fA-F]{3}$/.test(s)) {
+		s = s
+			.split("")
+			.map((c) => c + c)
+			.join("");
+	}
+	if (/^[0-9a-fA-F]{6}$/.test(s)) {
+		return {
+			r: parseInt(s.slice(0, 2), 16),
+			g: parseInt(s.slice(2, 4), 16),
+			b: parseInt(s.slice(4, 6), 16),
+		};
+	}
+	const m = s.match(/^rgba?\(([^)]+)\)$/i);
+	if (m) {
+		const p = m[1].split(",").map((x) => parseFloat(x));
+		return { r: p[0] | 0, g: p[1] | 0, b: p[2] | 0 };
+	}
+	return fallback;
+}
+
+function cssRgb(c) {
+	return `rgb(${c.r | 0}, ${c.g | 0}, ${c.b | 0})`;
+}
+
+function mixColor(a, b, t) {
+	return {
+		r: a.r * (1 - t) + b.r * t,
+		g: a.g * (1 - t) + b.g * t,
+		b: a.b * (1 - t) + b.b * t,
+	};
+}
+
+function lighten(c, amount) {
+	return mixColor(c, { r: 255, g: 255, b: 255 }, amount);
+}
+
+/** WCAG relative luminance, 0 (black) .. 1 (white). */
+function luminance(c) {
+	const f = (v) => {
+		v /= 255;
+		return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+	};
+	return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+}
+
+/** Normalise arbitrary colour input to a bare 6-digit hex string. */
+function normalizeHex(input, fallback) {
+	const c = parseColor(input, null);
+	if (!c) return fallback;
+	const h = (n) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, "0");
+	return h(c.r) + h(c.g) + h(c.b);
+}
+
+/**
+ * Build the WaspLine palette for a given background.
+ * When the effective background is dark (or invert is on) and auto-contrast is
+ * enabled, colours are lightened so the gradient stays readable.
+ */
+function paletteFor(isDark, baseOverride) {
+	let c1 = parseColor(settings.wpColor1, { r: 0, g: 0, b: 255 });
+	let c2 = parseColor(settings.wpColor2, { r: 255, g: 0, b: 0 });
+	let base = baseOverride
+		? baseOverride
+		: isTrue(settings.wpUseDpText)
+		? parseColor(settings.s_text, { r: 0, g: 0, b: 0 })
+		: parseColor(settings.wpTextColor, { r: 0, g: 0, b: 0 });
+	const auto = isTrue(settings.wpAutoContrast);
+	if (isDark && (auto || state.dark)) {
+		c1 = lighten(c1, 0.45);
+		c2 = lighten(c2, 0.45);
+		base = lighten(base, 0.88);
+	}
+	return { c1, c2, base };
+}
+
+/**
+ * How far (in % of the line) the active colour takes to fade into the base
+ * colour. This mirrors WaspLine's `gradientSize` semantics:
+ *   0   -> no gradient (base colour)
+ *   50  -> fades across the whole line (default)
+ *   100 -> still half-coloured at the end of the line
+ * The CSS gradient is allowed to end beyond 100% so values above 50 behave
+ * the same way as the original per-character algorithm.
+ */
+function fadePercent(size) {
+	const s = clamp(Number(size) || 0, 0, 100);
+	return clamp((s / 50) * 100, 0, 200);
+}
+
+/** Compose a WaspLine-style gradient for one line. */
+function lineGradient(dir, pal, fade, active) {
+	if (fade <= 0) {
+		return `linear-gradient(${dir}deg, ${cssRgb(pal.base)}, ${cssRgb(pal.base)})`;
+	}
+	return `linear-gradient(${dir}deg, ${cssRgb(active)} 0%, ${cssRgb(pal.base)} ${fade}%)`;
+}
+
+/** Was the effective reading background dark for the text view? */
+function readerIsDark() {
+	const bg = parseColor(settings.s_bg, { r: 255, g: 255, b: 255 });
+	return state.dark || luminance(bg) < 0.45;
+}
+
+// ===========================================================================
+// Theme
+// ===========================================================================
+function applyTheme() {
+	const root = document.documentElement;
+	document.body.classList.toggle("dark", state.dark);
+
+	if (!state.dark) {
+		root.style.setProperty("--dp-bg", "#" + normalizeHex(settings.s_bg, "ffffff"));
+		root.style.setProperty("--dp-text", "#" + normalizeHex(settings.s_text, "000000"));
+		root.style.setProperty("--dp-link", "#" + normalizeHex(settings.s_link, "000099"));
+		root.style.setProperty("--dp-table", "#" + normalizeHex(settings.s_table, "cccccc"));
+	} else {
+		// Let the body.dark palette take over.
+		root.style.removeProperty("--dp-bg");
+		root.style.removeProperty("--dp-text");
+		root.style.removeProperty("--dp-link");
+		root.style.removeProperty("--dp-table");
+	}
+
+	const family =
+		settings.font === "-Custom-" && settings.customfont
+			? settings.customfont
+			: settings.font || "Arial";
+	root.style.setProperty("--dp-font", `${family}, Arial, sans-serif`);
+	const fs = parseFloat(settings.fontsize) || 12;
+	state.zoomBasePx = fs;
+	root.style.setProperty("--dp-fontsize", `${fs}px`);
+
+	updateToggleButtons();
+}
+
+function updateToggleButtons() {
+	el.waspToggle.setAttribute("aria-pressed", String(state.waspOn));
+	el.darkToggle.setAttribute("aria-pressed", String(state.dark));
+	const layout = state.view === "layout";
+	el.viewLayout.setAttribute("aria-pressed", String(layout));
+	el.viewText.setAttribute("aria-pressed", String(!layout));
+}
+
+// ===========================================================================
+// Document loading
+// ===========================================================================
+
+/** Show exactly one central panel (or none). */
+function showPanel(which) {
+	el.emptyState.hidden = which !== "empty";
+	el.startPanel.hidden = which !== "start";
+	el.loadingPanel.hidden = which !== "loading";
+	el.errorPanel.hidden = which !== "error";
+}
+
+function setOpenOriginal(url) {
+	state.srcUrl = url || "";
+	for (const a of [el.openOriginal, el.emptyOriginal, el.startOriginal, el.errorOriginal]) {
+		if (!a) continue;
+		if (url) {
+			a.href = url;
+			a.hidden = false;
+		} else {
+			a.hidden = true;
+		}
+	}
+}
+
+function showError(title, message, { retry = false } = {}) {
+	showPanel("error");
+	el.errorTitle.textContent = title;
+	el.errorMsg.textContent = message;
+	el.retryBtn.hidden = !retry;
+	setStatus("");
+	el.loadingPanel.hidden = true;
+}
+
+/** Human-friendly message for a pdf.js / network failure. */
+function describeError(err) {
+	const name = err && (err.name || err.constructor?.name);
+	const msg = (err && err.message) || String(err);
+	if (name === "InvalidPDFException")
+		return "This file is not a valid PDF, or it is corrupt and cannot be parsed.";
+	if (name === "MissingPDFException")
+		return "The PDF could not be found at that address.";
+	if (name === "PasswordException")
+		return "This PDF is password-protected and could not be unlocked.";
+	if (name === "UnexpectedResponseException" || /status/i.test(msg))
+		return "The server refused to serve the PDF (network or CORS error).";
+	if (name === "AbortException") return "Loading was cancelled.";
+	return "Something went wrong while reading this PDF. " + msg;
+}
+
+function resetDocument() {
+	// Cancel any pending work and drop the previous document.
+	state.renderToken++;
+	if (state.loadingTask) {
+		try {
+			state.loadingTask.destroy();
+		} catch {
+			/* ignore */
+		}
+		state.loadingTask = null;
+	}
+	if (state.layout.observer) state.layout.observer.disconnect();
+	if (state.text.observer) state.text.observer.disconnect();
+	for (const e of state.layout.entries) {
+		try {
+			e.renderTask?.cancel();
+		} catch {
+			/* ignore */
+		}
+	}
+	state.layout = { entries: [], observer: null };
+	state.text = { entries: [], observer: null, cache: new Map() };
+	el.layoutView.textContent = "";
+	el.textView.textContent = "";
+	state.dims = [];
+	state.pdf = null;
+	state.numPages = 0;
+}
+
+async function openPdf(url, { isLocal = false } = {}) {
+	// Clean up a previous local object URL.
+	if (state.objectUrl && state.objectUrl !== url) {
+		try {
+			URL.revokeObjectURL(state.objectUrl);
+		} catch {
+			/* ignore */
+		}
+		state.objectUrl = null;
+	}
+	if (isLocal) state.objectUrl = url;
+
+	resetDocument();
+	setOpenOriginal(url);
+	showPanel("loading");
+	el.loadingText.textContent = "Loading PDF…";
+	setStatus("");
+	el.pageNum.value = "1";
+	el.pageCount.textContent = "/ 0";
+
+	const token = state.renderToken;
+	let loadingTask;
+	try {
+		loadingTask = pdfjsLib.getDocument({
+			url,
+			...PDF_ASSETS,
+		});
+	} catch (err) {
+		showError("Could not open this PDF", describeError(err), { retry: true });
+		return;
+	}
+	state.loadingTask = loadingTask;
+
+	loadingTask.onProgress = ({ loaded, total }) => {
+		if (token !== state.renderToken) return;
+		if (total) {
+			el.loadingText.textContent = `Loading PDF… ${Math.round((loaded / total) * 100)}%`;
+		}
+	};
+
+	// Password-protected documents: ask, then retry.
+	loadingTask.onPassword = (updatePassword, reason) => {
+		const incorrect = reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD;
+		const prompt = incorrect
+			? "Incorrect password. Enter the password for this PDF:"
+			: "This PDF is password-protected. Enter the password:";
+		const pw = window.prompt(prompt);
+		if (pw === null) {
+			// User cancelled — invalidate this load and abort cleanly.
+			state.renderToken++;
+			loadingTask.destroy();
+			showError(
+				"Password required",
+				"This PDF is password-protected. Enter the password to read it.",
+				{ retry: true }
+			);
+			return;
+		}
+		updatePassword(pw);
+	};
+
+	let pdf;
+	try {
+		pdf = await loadingTask.promise;
+	} catch (err) {
+		if (token !== state.renderToken) return;
+		if (err && err.name === "PasswordException") {
+			showError(
+				"Password required",
+				"This PDF is password-protected. Enter the password to read it.",
+				{ retry: true }
+			);
+		} else {
+			showError("Could not open this PDF", describeError(err), { retry: true });
+		}
+		return;
+	}
+	if (token !== state.renderToken) return;
+
+	state.pdf = pdf;
+	state.numPages = pdf.numPages;
+	el.pageCount.textContent = `/ ${pdf.numPages}`;
+	el.pageNum.max = String(pdf.numPages);
+
+	// Title from the file name when available.
+	try {
+		const name = pdfjsLib.getFilenameFromUrl(url);
+		if (name) document.title = `${decodeURIComponent(name)} — WaspLine PDF`;
+	} catch {
+		/* ignore */
+	}
+
+	// Fetch page 1 dimensions up front so placeholders are sized correctly.
+	try {
+		const p1 = await pdf.getPage(1);
+		const vp = p1.getViewport({ scale: 1 });
+		state.dims[1] = { w: vp.width, h: vp.height };
+		state.defaultDims = { w: vp.width, h: vp.height };
+	} catch {
+		/* keep fallback dims */
+	}
+
+	// Auto-fit width on load so pages are never cut off.
+	try {
+		const avail = Math.max(200, el.viewer.clientWidth - 40);
+		const fit = avail / state.defaultDims.w;
+		state.scale = clamp(fit, 0.35, 2);
+	} catch {
+		state.scale = 1;
+	}
+	updateZoomLabel();
+
+	showPanel(null);
+	setView(state.view, { preserveScroll: false });
+
+	// Resolve remaining page sizes in the background (non-blocking).
+	loadAllDims(token);
+}
+
+/** Sequentially resolve and cache page sizes for accurate placeholders. */
+async function loadAllDims(token) {
+	for (let i = 1; i <= state.numPages; i++) {
+		if (token !== state.renderToken || !state.pdf) return;
+		if (!state.dims[i]) {
+			try {
+				const p = await state.pdf.getPage(i);
+				const vp = p.getViewport({ scale: 1 });
+				state.dims[i] = { w: vp.width, h: vp.height };
+			} catch {
+				state.dims[i] = Object.assign({}, state.defaultDims);
+			}
+		}
+		const entry = state.layout.entries[i - 1];
+		if (entry && entry.state !== "done") sizeLayoutEntry(entry);
+	}
+}
+
+// ===========================================================================
+// Layout view
+// ===========================================================================
+
+function dimsFor(num) {
+	return state.dims[num] || state.defaultDims;
+}
+
+function sizeLayoutEntry(entry) {
+	const d = dimsFor(entry.num);
+	entry.el.style.width = Math.round(d.w * state.scale) + "px";
+	entry.el.style.height = Math.round(d.h * state.scale) + "px";
+	entry.el.style.setProperty("--scale-factor", String(state.scale));
+	entry.el.style.setProperty("--user-unit", "1");
+}
+
+function buildLayout() {
+	if (!state.pdf) return;
+	state.layoutToken++;
+	if (state.layout.observer) state.layout.observer.disconnect();
+
+	const frag = document.createDocumentFragment();
+	state.layout.entries = [];
+
+	for (let i = 1; i <= state.numPages; i++) {
+		const pageEl = document.createElement("div");
+		pageEl.className = "pdf-page";
+		pageEl.dataset.page = String(i);
+		pageEl.setAttribute("role", "region");
+		pageEl.setAttribute("aria-label", `Page ${i}`);
+
+		const entry = {
+			num: i,
+			el: pageEl,
+			canvas: null,
+			textLayer: null,
+			state: "idle",
+			renderTask: null,
+			bgDark: false,
+			hasText: true,
+		};
+		sizeLayoutEntry(entry);
+
+		const ph = document.createElement("div");
+		ph.className = "pdf-placeholder";
+		ph.innerHTML = '<div class="spinner"></div>';
+		pageEl.appendChild(ph);
+
+		frag.appendChild(pageEl);
+		state.layout.entries.push(entry);
+	}
+	el.layoutView.appendChild(frag);
+
+	// Observe pages to render lazily.
+	const observer = new IntersectionObserver(
+		(observed) => {
+			for (const o of observed) {
+				if (o.isIntersecting) {
+					const entry = state.layout.entries[Number(o.target.dataset.page) - 1];
+					if (entry) renderLayoutPage(entry);
+				}
+			}
+		},
+		{ root: null, rootMargin: "800px 0px", threshold: 0.01 }
+	);
+	for (const entry of state.layout.entries) observer.observe(entry.el);
+	state.layout.observer = observer;
+
+	// Also render anything near the viewport immediately. Kick off page 1 even
+// when the tab is in the background (rAF/IntersectionObserver are throttled
+// there), so switching to the tab shows a rendered page right away.
+	requestAnimationFrame(renderNearbyLayout);
+	if (state.layout.entries[0]) renderLayoutPage(state.layout.entries[0]);
+}
+
+/** Render pages whose placeholder is close to the current viewport. */
+function renderNearbyLayout() {
+	const margin = 800;
+	const vh = window.innerHeight;
+	for (const entry of state.layout.entries) {
+		if (entry.state === "done" || entry.state === "rendering") continue;
+		const r = entry.el.getBoundingClientRect();
+		if (r.bottom > -margin && r.top < vh + margin) renderLayoutPage(entry);
+	}
+}
+
+async function renderLayoutPage(entry) {
+	if (entry.state === "rendering" || entry.state === "done") return;
+	entry.state = "rendering";
+	const token = state.renderToken;
+	const ltoken = state.layoutToken;
+	const num = entry.num;
+
+	try {
+		const page = await state.pdf.getPage(num);
+		if (token !== state.renderToken || ltoken !== state.layoutToken) return;
+
+		const viewport = page.getViewport({ scale: state.scale });
+		entry.el.style.width = Math.round(viewport.width) + "px";
+		entry.el.style.height = Math.round(viewport.height) + "px";
+		entry.el.style.setProperty("--scale-factor", String(state.scale));
+
+		const canvas = document.createElement("canvas");
+		const outputScale = window.devicePixelRatio || 1;
+		canvas.width = Math.floor(viewport.width * outputScale);
+		canvas.height = Math.floor(viewport.height * outputScale);
+		const ctx = canvas.getContext("2d", { alpha: false });
+		const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
+
+		const renderTask = page.render({
+			canvasContext: ctx,
+			viewport,
+			transform,
+			background: "rgb(255,255,255)",
+		});
+		entry.renderTask = renderTask;
+		await renderTask.promise;
+		if (token !== state.renderToken || ltoken !== state.layoutToken) return;
+
+		entry.canvas = canvas;
+		entry.bgDark = sampleCanvasIsDark(canvas);
+
+		// Text layer overlay (PDF.js 6 TextLayer).
+		let hasText = false;
+		try {
+			const textContent = await page.getTextContent();
+			if (token !== state.renderToken || ltoken !== state.layoutToken) return;
+			hasText = Array.isArray(textContent.items)
+				? textContent.items.some((it) => it && typeof it.str === "string" && it.str.trim() !== "")
+				: false;
+
+			const textLayerDiv = document.createElement("div");
+			textLayerDiv.className = "textLayer";
+			textLayerDiv.dir = textContent.dir || "ltr";
+			entry.el.appendChild(textLayerDiv);
+			entry.textLayer = textLayerDiv;
+
+			if (hasText) {
+				const textLayer = new pdfjsLib.TextLayer({
+					textContentSource: textContent,
+					container: textLayerDiv,
+					viewport,
+				});
+				await textLayer.render();
+				if (token !== state.renderToken || ltoken !== state.layoutToken) return;
+
+				if (state.waspOn) {
+					applyLayoutGradient(
+						textLayerDiv,
+						state.dark || entry.bgDark
+					);
+				}
+			}
+		} catch (err) {
+			// Text layer is best-effort; the canvas still shows the page.
+			console.warn("WaspLine PDF: text layer failed", err);
+		}
+		entry.hasText = hasText;
+
+		// Insert canvas under the (already appended) text layer, then clean up.
+		entry.el.insertBefore(canvas, entry.el.firstChild);
+		const ph = entry.el.querySelector(".pdf-placeholder");
+		if (ph) ph.remove();
+
+		if (!hasText) {
+			const badge = document.createElement("div");
+			badge.className = "scanned-badge";
+			badge.textContent = "Scanned page — no text layer";
+			entry.el.appendChild(badge);
+		}
+
+		entry.state = "done";
+		entry.renderTask = null;
+
+		// Web fonts can shift glyph widths slightly; re-apply once they load.
+		if (state.waspOn && hasText && document.fonts && document.fonts.ready) {
+			document.fonts.ready
+				.then(() => {
+					if (
+						token === state.renderToken &&
+						ltoken === state.layoutToken &&
+						state.waspOn &&
+						entry.state === "done" &&
+						entry.textLayer
+					) {
+						applyLayoutGradient(entry.textLayer, state.dark || entry.bgDark);
+					}
+				})
+				.catch(() => {});
+		}
+	} catch (err) {
+		if (err && err.name === "RenderingCancelledException") {
+			entry.state = "idle";
+			return;
+		}
+		console.warn("WaspLine PDF: page render failed", num, err);
+		entry.state = "idle";
+	}
+}
+
+/** Estimate whether a rendered canvas page is predominantly dark. */
+function sampleCanvasIsDark(canvas) {
+	try {
+		const ctx = canvas.getContext("2d");
+		const w = canvas.width;
+		const h = canvas.height;
+		if (!w || !h) return false;
+		const stepX = Math.max(1, Math.floor(w / 40));
+		const stepY = Math.max(1, Math.floor(h / 40));
+		const data = ctx.getImageData(0, 0, w, h).data;
+		let sum = 0;
+		let n = 0;
+		for (let y = 0; y < h; y += stepY) {
+			for (let x = 0; x < w; x += stepX) {
+				const i = (y * w + x) * 4;
+				const r = data[i];
+				const g = data[i + 1];
+				const b = data[i + 2];
+				sum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+				n++;
+			}
+		}
+		return n > 0 && sum / n / 255 < 0.45;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Apply the WaspLine gradient across each visual line of a PDF.js text layer.
+ * Spans on the same line share one continuous gradient; direction alternates
+ * per line.
+ */
+function applyLayoutGradient(textLayerDiv, isDark) {
+	const spans = Array.from(textLayerDiv.querySelectorAll("span")).filter(
+		(s) =>
+			!s.classList.contains("markedContent") &&
+			s.textContent &&
+			s.textContent.trim() !== ""
+	);
+	if (spans.length === 0) return;
+
+	const items = spans.map((span) => {
+		const r = span.getBoundingClientRect();
+		return { span, left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height };
+	});
+
+	// Median height drives the line-grouping tolerance.
+	const heights = items.map((i) => i.height).filter((h) => h > 0).sort((a, b) => a - b);
+	const medH = heights.length ? heights[Math.floor(heights.length / 2)] : 10;
+	const tol = Math.max(2, medH * 0.55);
+
+	items.sort((a, b) => a.top - b.top || a.left - b.left);
+
+	const lines = [];
+	for (const it of items) {
+		const last = lines[lines.length - 1];
+		const midY = (it.top + it.bottom) / 2;
+		if (last && Math.abs((last.top + last.bottom) / 2 - midY) <= tol) {
+			last.items.push(it);
+			last.top = Math.min(last.top, it.top);
+			last.bottom = Math.max(last.bottom, it.bottom);
+		} else {
+			lines.push({ items: [it], top: it.top, bottom: it.bottom });
+		}
+	}
+
+	// PDF pages are white paper even when the DP reader chrome is dark, so the
+	// fade-out color must follow the page, not the DP text color. Use white
+	// when the page is inverted/dark and black on normal pages.
+	const pal = paletteFor(
+		isDark,
+		isDark ? { r: 255, g: 255, b: 255 } : { r: 0, g: 0, b: 0 }
+	);
+	const fade = fadePercent(settings.wpGradientSize);
+
+	lines.forEach((line, idx) => {
+		line.items.sort((a, b) => a.left - b.left);
+		const lineLeft = line.items[0].left;
+		const lineRight = Math.max(...line.items.map((i) => i.right));
+		const lineWidth = Math.max(1, lineRight - lineLeft);
+		// Even lines start at the right edge (270deg), odd lines at the left
+		// (90deg), matching the original WaspLine left/right alternation.
+		const dir = idx % 2 === 0 ? 270 : 90;
+		const active = Math.floor(idx / 2) % 2 === 0 ? pal.c1 : pal.c2;
+		const image = lineGradient(dir, pal, fade, active);
+
+		for (const it of line.items) {
+			const offset = it.left - lineLeft;
+			const st = it.span.style;
+			st.backgroundImage = image;
+			st.backgroundSize = `${lineWidth}px 100%`;
+			st.backgroundPosition = `${-offset}px 0px`;
+			st.backgroundRepeat = "no-repeat";
+			st.webkitBackgroundClip = "text";
+			st.backgroundClip = "text";
+			st.color = "transparent";
+			st.webkitTextFillColor = "transparent";
+		}
+	});
+	textLayerDiv.classList.add("waspline");
+}
+
+/** Remove all WaspLine inline styles from a text layer. */
+function clearLayoutGradient(textLayerDiv) {
+	textLayerDiv.classList.remove("waspline");
+	for (const s of textLayerDiv.querySelectorAll("span")) {
+		const st = s.style;
+		st.backgroundImage = "";
+		st.backgroundSize = "";
+		st.backgroundPosition = "";
+		st.backgroundRepeat = "";
+		st.webkitBackgroundClip = "";
+		st.backgroundClip = "";
+		st.color = "";
+		st.webkitTextFillColor = "";
+	}
+}
+
+/** Re-apply / clear WaspLine across every already-rendered layout page. */
+function refreshLayoutGradients() {
+	for (const entry of state.layout.entries) {
+		if (!entry.textLayer || entry.state !== "done") continue;
+		if (state.waspOn && entry.hasText) {
+			applyLayoutGradient(entry.textLayer, state.dark || entry.bgDark);
+		} else {
+			clearLayoutGradient(entry.textLayer);
+		}
+	}
+}
+
+// ===========================================================================
+// Text view
+// ===========================================================================
+
+function buildText() {
+	if (!state.pdf) return;
+	if (state.text.observer) state.text.observer.disconnect();
+
+	const frag = document.createDocumentFragment();
+	state.text.entries = [];
+
+	for (let i = 1; i <= state.numPages; i++) {
+		const section = document.createElement("section");
+		section.className = "pdf-text-page";
+		section.dataset.page = String(i);
+		section.setAttribute("role", "region");
+		section.setAttribute("aria-label", `Page ${i} text`);
+
+		if (i > 1) {
+			const hr = document.createElement("hr");
+			hr.className = "pdf-page-break";
+			section.appendChild(hr);
+		}
+
+		const marker = document.createElement("div");
+		marker.className = "pdf-page-marker";
+		marker.textContent = `Page ${i}`;
+		section.appendChild(marker);
+
+		const bodyEl = document.createElement("div");
+		bodyEl.className = "pdf-text-body";
+		const loading = document.createElement("div");
+		loading.className = "pdf-text-loading";
+		loading.textContent = "Loading page text…";
+		bodyEl.appendChild(loading);
+		section.appendChild(bodyEl);
+
+		const entry = { num: i, el: section, body: bodyEl, state: "idle" };
+		frag.appendChild(section);
+		state.text.entries.push(entry);
+	}
+	el.textView.appendChild(frag);
+	applyTextViewZoom();
+
+	const observer = new IntersectionObserver(
+		(observed) => {
+			for (const o of observed) {
+				if (o.isIntersecting) {
+					const entry = state.text.entries[Number(o.target.dataset.page) - 1];
+					if (entry && entry.state === "idle") renderTextPage(entry);
+				}
+			}
+		},
+		{ root: null, rootMargin: "1000px 0px", threshold: 0.01 }
+	);
+	for (const entry of state.text.entries) observer.observe(entry.el);
+	state.text.observer = observer;
+
+	requestAnimationFrame(renderNearbyText);
+	if (state.text.entries[0]) renderTextPage(state.text.entries[0]);
+}
+
+function renderNearbyText() {
+	const margin = 1000;
+	const vh = window.innerHeight;
+	for (const entry of state.text.entries) {
+		if (entry.state !== "idle") continue;
+		const r = entry.el.getBoundingClientRect();
+		if (r.bottom > -margin && r.top < vh + margin) renderTextPage(entry);
+	}
+}
+
+/** Extract a page's text and render it as an article section. */
+async function renderTextPage(entry) {
+	entry.state = "loading";
+	const token = state.renderToken;
+	const num = entry.num;
+	let lines;
+	try {
+		if (state.text.cache.has(num)) {
+			lines = state.text.cache.get(num);
+		} else {
+			const page = await state.pdf.getPage(num);
+			if (token !== state.renderToken) return;
+			const textContent = await page.getTextContent();
+			if (token !== state.renderToken) return;
+			lines = linesFromContent(textContent);
+			state.text.cache.set(num, lines);
+		}
+	} catch (err) {
+		console.warn("WaspLine PDF: text extraction failed", num, err);
+		entry.body.textContent = "";
+		const errEl = document.createElement("div");
+		errEl.className = "pdf-text-empty";
+		errEl.textContent = "Could not extract text from this page.";
+		entry.body.appendChild(errEl);
+		entry.state = "done";
+		return;
+	}
+
+	entry.body.textContent = "";
+	if (!lines || lines.length === 0) {
+		const empty = document.createElement("div");
+		empty.className = "pdf-text-empty";
+		empty.textContent = "This page has no extractable text (it may be a scanned image).";
+		entry.body.appendChild(empty);
+		entry.state = "done";
+		return;
+	}
+
+	const paragraphs = paragraphsFromLines(lines);
+	for (const para of paragraphs) {
+		const p = document.createElement("p");
+		p.className = "pdf-paragraph";
+		for (const line of para) {
+			const span = document.createElement("span");
+			span.className = "pdf-line";
+			span.textContent = line.text;
+			p.appendChild(span);
+		}
+		entry.body.appendChild(p);
+	}
+
+	if (state.waspOn) applyTextGradient(entry.body, readerIsDark());
+	entry.state = "done";
+}
+
+/**
+ * Group raw text items into visual lines, then join with space/partial-gap
+ * heuristics derived from item geometry.
+ */
+function linesFromContent(textContent) {
+	const items = Array.isArray(textContent.items) ? textContent.items : [];
+	const lines = [];
+	let cur = null;
+
+	const flush = () => {
+		if (cur && cur.items.length) lines.push(cur);
+		cur = null;
+	};
+
+	for (const it of items) {
+		if (!it || it.str === undefined) {
+			if (it && it.hasEOL) flush();
+			continue;
+		}
+		if (it.str === "") {
+			if (it.hasEOL) flush();
+			continue;
+		}
+		const tr = it.transform || [1, 0, 0, 1, 0, 0];
+		const x = tr[4];
+		const y = tr[5];
+		const fh = Math.hypot(tr[2], tr[3]) || it.height || 10;
+		if (!cur) cur = { y, items: [] };
+		else if (Math.abs(cur.y - y) > Math.max(2, fh * 0.4)) {
+			flush();
+			cur = { y, items: [] };
+		}
+		cur.items.push({ x, width: it.width || 0, str: it.str, fh });
+		if (it.hasEOL) flush();
+	}
+	flush();
+
+	return lines
+		.map((line) => {
+			line.items.sort((a, b) => a.x - b.x);
+			let text = "";
+			for (let i = 0; i < line.items.length; i++) {
+				const item = line.items[i];
+				if (i > 0) {
+					const prev = line.items[i - 1];
+					const gap = item.x - (prev.x + prev.width);
+					if (gap > Math.max(0.5, item.fh * 0.15)) text += " ";
+				}
+				text += item.str;
+			}
+			const fh = Math.max(...line.items.map((i) => i.fh));
+			return { y: line.y, text: text.replace(/\s+$/, ""), fh };
+		})
+		.filter((l) => l.text !== "")
+		.sort((a, b) => b.y - a.y); // PDF y grows upward
+}
+
+/** Split lines into paragraphs using vertical gaps. */
+function paragraphsFromLines(lines) {
+	const avgH =
+		lines.reduce((s, l) => s + l.fh, 0) / Math.max(1, lines.length) || 10;
+	const paras = [];
+	let para = [];
+	for (let i = 0; i < lines.length; i++) {
+		if (i > 0) {
+			const gap = lines[i - 1].y - lines[i].y;
+			if (gap > 1.5 * avgH) {
+				if (para.length) paras.push(para);
+				para = [];
+			}
+		}
+		para.push(lines[i]);
+	}
+	if (para.length) paras.push(para);
+	return paras;
+}
+
+/** Apply the WaspLine gradient to every line span in a text-view page. */
+function applyTextGradient(container, isDark) {
+	const pal = paletteFor(isDark);
+	const fade = fadePercent(settings.wpGradientSize);
+	const lines = container.querySelectorAll(".pdf-line");
+	let idx = 0;
+	for (const span of lines) {
+		const dir = idx % 2 === 0 ? 270 : 90;
+		const active = Math.floor(idx / 2) % 2 === 0 ? pal.c1 : pal.c2;
+		idx++;
+		const st = span.style;
+		st.backgroundImage = lineGradient(dir, pal, fade, active);
+		st.backgroundSize = "100% 100%";
+		st.backgroundRepeat = "no-repeat";
+		st.webkitBackgroundClip = "text";
+		st.backgroundClip = "text";
+		st.color = "transparent";
+		st.webkitTextFillColor = "transparent";
+	}
+	container.classList.add("waspline");
+}
+
+function clearTextGradient(container) {
+	container.classList.remove("waspline");
+	for (const span of container.querySelectorAll(".pdf-line")) {
+		const st = span.style;
+		st.backgroundImage = "";
+		st.backgroundSize = "";
+		st.backgroundRepeat = "";
+		st.webkitBackgroundClip = "";
+		st.backgroundClip = "";
+		st.color = "";
+		st.webkitTextFillColor = "";
+	}
+}
+
+function refreshTextGradients() {
+	const isDark = readerIsDark();
+	for (const entry of state.text.entries) {
+		if (entry.state !== "done") continue;
+		if (state.waspOn) applyTextGradient(entry.body, isDark);
+		else clearTextGradient(entry.body);
+	}
+}
+
+function applyTextViewZoom() {
+	// Scale the text view font with the current zoom level.
+	el.textView.style.fontSize = `calc(${state.zoomBasePx}px * ${state.scale})`;
+}
+
+// ===========================================================================
+// View switching, navigation, zoom
+// ===========================================================================
+
+function setView(view, { preserveScroll = true } = {}) {
+	if (view !== "layout" && view !== "text") view = "layout";
+	state.view = view;
+	sessionSet("wl.view", view);
+	updateToggleButtons();
+
+	const isLayout = view === "layout";
+	el.layoutView.hidden = !isLayout;
+	el.textView.hidden = isLayout;
+
+	if (!state.pdf) return;
+
+	if (isLayout) {
+		if (state.layout.entries.length === 0) buildLayout();
+	} else {
+		if (state.text.entries.length === 0) buildText();
+	}
+	if (!preserveScroll) window.scrollTo(0, 0);
+	requestAnimationFrame(updateCurrentPage);
+}
+
+/** Return [{num, el}] for the active view. */
+function activePageElements() {
+	if (state.view === "layout") {
+		return state.layout.entries.map((e) => ({ num: e.num, el: e.el }));
+	}
+	return state.text.entries.map((e) => ({ num: e.num, el: e.el }));
+}
+
+function updateCurrentPage() {
+	const pages = activePageElements();
+	if (!pages.length) return;
+	const threshold = 90;
+	let current = pages[0].num;
+	for (const p of pages) {
+		const r = p.el.getBoundingClientRect();
+		if (r.top <= threshold) current = p.num;
+		else break;
+	}
+	if (String(current) !== el.pageNum.value && document.activeElement !== el.pageNum) {
+		el.pageNum.value = String(current);
+	}
+}
+
+function scrollToPage(num) {
+	num = clamp(parseInt(num, 10) || 1, 1, state.numPages || 1);
+	const pages = activePageElements();
+	const target = pages.find((p) => p.num === num);
+	if (!target) return;
+	const toolbar = document.querySelector(".toolbar");
+	const offset = toolbar ? toolbar.getBoundingClientRect().height + 12 : 12;
+	const y = target.el.getBoundingClientRect().top + window.scrollY - offset;
+	window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+	el.pageNum.value = String(num);
+}
+
+function updateZoomLabel() {
+	el.zoomLevel.textContent = `${Math.round(state.scale * 100)}%`;
+}
+
+function setScale(scale, { keepPage = true } = {}) {
+	const prev = state.scale;
+	state.scale = clamp(scale, 0.25, 5);
+	if (Math.abs(prev - state.scale) < 0.0001) return;
+	const current = parseInt(el.pageNum.value, 10) || 1;
+	updateZoomLabel();
+	applyTextViewZoom();
+
+	if (state.view === "layout" && state.pdf) {
+		rebuildLayoutAtScale();
+		if (keepPage) requestAnimationFrame(() => scrollToPage(current));
+	} else {
+		// Text view: percentage gradients adapt automatically; nothing to do.
+	}
+}
+
+function rebuildLayoutAtScale() {
+	const prevScrollY = window.scrollY;
+	const prevFirst = activePageElements();
+	// Remember which page was at the top of the viewport.
+	let anchor = null;
+	const threshold = 90;
+	for (const p of prevFirst) {
+		const r = p.el.getBoundingClientRect();
+		if (r.top <= threshold) anchor = p.num;
+		else break;
+	}
+	if (state.layout.observer) state.layout.observer.disconnect();
+	for (const e of state.layout.entries) {
+		try {
+			e.renderTask?.cancel();
+		} catch {
+			/* ignore */
+		}
+	}
+	el.layoutView.textContent = "";
+	buildLayout();
+	// Restore approximate scroll position synchronously.
+	window.scrollTo(0, prevScrollY);
+	if (anchor) {
+		requestAnimationFrame(() => {
+			const pages = activePageElements();
+			const t = pages.find((p) => p.num === anchor);
+			if (t) {
+				const toolbar = document.querySelector(".toolbar");
+				const offset = toolbar ? toolbar.getBoundingClientRect().height + 12 : 12;
+				const y = t.el.getBoundingClientRect().top + window.scrollY - offset;
+				window.scrollTo(0, Math.max(0, y));
+			}
+		});
+	}
+}
+
+function fitWidth() {
+	if (!state.pdf) return;
+	const avail = Math.max(200, el.viewer.clientWidth - 40);
+	const s = avail / state.defaultDims.w;
+	setScale(s, { keepPage: true });
+}
+
+// ===========================================================================
+// Toggles
+// ===========================================================================
+
+function toggleWasp() {
+	state.waspOn = !state.waspOn;
+	sessionSet("wl.waspOn", state.waspOn ? "1" : "0");
+	updateToggleButtons();
+	if (state.view === "layout") refreshLayoutGradients();
+	else refreshTextGradients();
+}
+
+function toggleDark() {
+	state.dark = !state.dark;
+	sessionSet("wl.dark", state.dark ? "1" : "0");
+	applyTheme();
+	// The inverted canvas + gradient colours both change with the theme.
+	if (state.view === "layout") refreshLayoutGradients();
+	else refreshTextGradients();
+}
+
+// ===========================================================================
+// Local files & drag and drop
+// ===========================================================================
+
+function openLocalFile(file) {
+	if (!file) return;
+	if (file.type && file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+		setStatus(`"${file.name}" does not look like a PDF.`);
+		return;
+	}
+	const url = URL.createObjectURL(file);
+	setStatus(`Opening ${file.name}…`);
+	openPdf(url, { isLocal: true });
+	// Reset the input so the same file can be chosen again.
+	el.fileInput.value = "";
+}
+
+function wireDragAndDrop() {
+	let dragDepth = 0;
+	const show = () => {
+		el.dropOverlay.hidden = false;
+	};
+	const hide = () => {
+		el.dropOverlay.hidden = true;
+	};
+
+	window.addEventListener("dragenter", (e) => {
+		if (!e.dataTransfer) return;
+		e.preventDefault();
+		dragDepth++;
+		show();
+	});
+	window.addEventListener("dragover", (e) => {
+		e.preventDefault();
+		if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+	});
+	window.addEventListener("dragleave", (e) => {
+		e.preventDefault();
+		dragDepth = Math.max(0, dragDepth - 1);
+		if (dragDepth === 0) hide();
+	});
+	window.addEventListener("drop", (e) => {
+		e.preventDefault();
+		dragDepth = 0;
+		hide();
+		const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+		if (file) openLocalFile(file);
+	});
+}
+
+// ===========================================================================
+// Startup
+// ===========================================================================
+
+async function init() {
+	// Load settings first so the theme is correct on first paint.
+	const stored = await storageGet(STORAGE_DEFAULTS);
+	Object.assign(settings, stored);
+	// Defaults for toggles (session overrides storage).
+	state.waspOn = sessionGet("wl.waspOn") != null
+		? sessionGet("wl.waspOn") === "1"
+		: isTrue(settings.wpEnable);
+	state.dark = sessionGet("wl.dark") != null
+		? sessionGet("wl.dark") === "1"
+		: isTrue(settings.pdfDark);
+
+	const sessionView = sessionGet("wl.view");
+	state.view = sessionView === "text" || sessionView === "layout"
+		? sessionView
+		: settings.pdfDefaultView === "text"
+		? "text"
+		: "layout";
+
+	applyTheme();
+	updateZoomLabel();
+
+	wireEvents();
+	wireDragAndDrop();
+	wireKeyboard();
+	wireStorageChanges();
+	wireOriginalLinks();
+
+	// Resolve the source.
+	const file = getFileParam();
+	if (file) {
+		setOpenOriginal(file);
+		el.emptyOriginal.hidden = true;
+		// `pdfAutoOpen` only controls background interception. Once the reader
+		// is open (manually or automatically), always load the document.
+		openPdf(file);
+	} else {
+		showPanel("empty");
+		setOpenOriginal("");
+	}
+}
+
+function wireEvents() {
+	el.prevPage.addEventListener("click", () =>
+		scrollToPage((parseInt(el.pageNum.value, 10) || 1) - 1)
+	);
+	el.nextPage.addEventListener("click", () =>
+		scrollToPage((parseInt(el.pageNum.value, 10) || 1) + 1)
+	);
+	el.pageNum.addEventListener("change", () => scrollToPage(el.pageNum.value));
+	el.pageNum.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") {
+			e.preventDefault();
+			scrollToPage(el.pageNum.value);
+			el.pageNum.blur();
+		}
+	});
+
+	el.zoomIn.addEventListener("click", () => setScale(state.scale * 1.2));
+	el.zoomOut.addEventListener("click", () => setScale(state.scale / 1.2));
+	el.fitWidth.addEventListener("click", fitWidth);
+
+	el.viewLayout.addEventListener("click", () => setView("layout"));
+	el.viewText.addEventListener("click", () => setView("text"));
+
+	el.waspToggle.addEventListener("click", toggleWasp);
+	el.darkToggle.addEventListener("click", toggleDark);
+
+	const triggerFile = () => el.fileInput.click();
+	el.openLocal.addEventListener("click", triggerFile);
+	el.emptyOpen.addEventListener("click", triggerFile);
+	el.errorLocal.addEventListener("click", triggerFile);
+	el.fileInput.addEventListener("change", () => openLocalFile(el.fileInput.files[0]));
+
+	el.retryBtn.addEventListener("click", () => {
+		const file = getFileParam();
+		if (!file) return;
+		openPdf(file);
+	});
+
+	// Track the current page while scrolling.
+	let ticking = false;
+	window.addEventListener(
+		"scroll",
+		() => {
+			if (ticking) return;
+			ticking = true;
+			requestAnimationFrame(() => {
+				ticking = false;
+				updateCurrentPage();
+			});
+		},
+		{ passive: true }
+	);
+	window.addEventListener("resize", () => applyTextViewZoom());
+
+	window.addEventListener("beforeunload", () => {
+		if (state.objectUrl) {
+			try {
+				URL.revokeObjectURL(state.objectUrl);
+			} catch {
+				/* ignore */
+			}
+		}
+	});
+}
+
+function wireOriginalLinks() {
+	// "Open original" must bypass the extension's own PDF auto-open, otherwise
+	// the new tab would immediately bounce back into this reader.
+	const links = [el.openOriginal, el.emptyOriginal, el.startOriginal, el.errorOriginal];
+	for (const a of links) {
+		if (!a) continue;
+		a.addEventListener("click", (e) => {
+			if (a.hidden) return;
+			const href = a.getAttribute("href");
+			if (!href || href === "#") return;
+			const url = a.href;
+			if (!/^(https?|file):/i.test(url)) return; // blob: opens normally
+			e.preventDefault();
+			try {
+				chrome.runtime.sendMessage(
+					{ reqtype: "open-pdf-original", url },
+					(res) => {
+						if (!res || res.error) window.open(url, "_blank", "noopener");
+					}
+				);
+			} catch {
+				window.open(url, "_blank", "noopener");
+			}
+		});
+	}
+}
+
+function wireKeyboard() {
+	window.addEventListener("keydown", (e) => {
+		// Ctrl+Shift+K — toggle WaspLine.
+		if (e.ctrlKey && e.shiftKey && (e.key === "K" || e.key === "k")) {
+			e.preventDefault();
+			toggleWasp();
+			return;
+		}
+		// Ctrl+Shift+L — toggle Layout / Text.
+		if (e.ctrlKey && e.shiftKey && (e.key === "L" || e.key === "l")) {
+			e.preventDefault();
+			setView(state.view === "layout" ? "text" : "layout");
+			return;
+		}
+	});
+}
+
+function wireStorageChanges() {
+	if (!(globalThis.chrome && chrome.storage && chrome.storage.onChanged)) return;
+	chrome.storage.onChanged.addListener((changes, area) => {
+		if (area && area !== "local") return;
+		let themeChanged = false;
+		let gradientChanged = false;
+		for (const [key, change] of Object.entries(changes)) {
+			if (!(key in STORAGE_DEFAULTS)) continue;
+			settings[key] = change.newValue;
+			if (key === "wpEnable") {
+				state.waspOn = isTrue(change.newValue);
+				gradientChanged = true;
+				updateToggleButtons();
+			}
+			if (key === "pdfDark") {
+				state.dark = isTrue(change.newValue);
+				themeChanged = true;
+			}
+			if (["s_bg", "s_text", "s_link", "s_table", "font", "fontsize"].includes(key))
+				themeChanged = true;
+			if (
+				[
+					"wpColor1",
+					"wpColor2",
+					"wpTextColor",
+					"wpUseDpText",
+					"wpGradientSize",
+					"wpAutoContrast",
+				].includes(key)
+			)
+				gradientChanged = true;
+		}
+		if (themeChanged) applyTheme();
+		if (gradientChanged) {
+			if (state.view === "layout") refreshLayoutGradients();
+			else refreshTextGradients();
+		}
+	});
+}
+
+// Kick things off.
+init().catch((err) => {
+	console.error("WaspLine PDF reader failed to initialise", err);
+	showError(
+		"Reader failed to start",
+		describeError(err),
+		{ retry: false }
+	);
+});

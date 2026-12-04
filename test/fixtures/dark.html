@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WaspLine Test Fixture &mdash; Dark Theme</title>
+<style>
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: #121212;
+    color: #e6e6e6;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    max-width: 700px;
+    margin: 40px auto;
+    padding: 0 20px 80px;
+    line-height: 1.7;
+  }
+  h1, h2 { line-height: 1.25; }
+  h1 { font-size: 2rem; margin-bottom: .2em; color: #f5f5f5; }
+  h2 { font-size: 1.3rem; margin-top: 2em; color: #f0f0f0; }
+  a { color: #7cc4ff; }
+  blockquote {
+    margin: 1.5em 0;
+    padding: .25em 1.25em;
+    border-left: 3px solid #333333;
+    color: #c9c9c9;
+  }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    background: #1e1e1e;
+    padding: 0 .25em;
+    border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+
+<h1>Reading in the Dark</h1>
+
+<p>This fixture is a dark-background page with light text. It exists so the
+WaspLine auto-contrast logic can be exercised: when auto-contrast is enabled,
+gradient colors that would be too dark against the near-black background
+should be lightened toward white, while colors that are already bright should
+be left roughly unchanged.</p>
+
+<p>A good implementation lightens only as much as it must. Saturated blues and
+deep reds are the usual offenders on a dark page, because their relative
+luminance is low even though their hue is intense. Pushing them just far
+enough toward white keeps the hue recognizable while restoring enough
+contrast to read the characters comfortably.</p>
+
+<h2>Why Contrast Matters</h2>
+
+<p>Contrast is not only about aesthetics. Text that is too close in luminance
+to its background forces the eye to work harder, and the effort accumulates
+over long passages. The Web Content Accessibility Guidelines recommend a
+contrast ratio of at least three to one for large text and four and a half to
+one for body text, and those thresholds are a useful starting point for any
+automatic correction.</p>
+
+<blockquote>
+  <p>A gradient that looks striking in a screenshot can be nearly invisible in
+  practice if the darkest end of the ramp disappears into the page behind it.</p>
+</blockquote>
+
+<p>Inline elements such as <a href="https://example.org/dark">links</a> and
+<code>code fragments</code> should continue to be handled correctly here. The
+code fragment is skipped, while the surrounding prose is wrapped and colored
+as usual.</p>
+
+<h2>A Few More Paragraphs</h2>
+
+<p>Wrapping behavior is worth checking on a dark page as well, since the same
+line-detection code runs regardless of the theme. Each visual line should
+receive a smooth ramp from one endpoint color to the base text color, with the
+direction flipping on alternating lines so the eye is drawn from the end of
+one line to the beginning of the next.</p>
+
+<p>Finally, the reset path matters especially here. After a reset, the page
+should be indistinguishable from how it loaded: no leftover spans, no stray
+inline colors, no custom properties, and no injected style element. If you can
+tell that an extension ever touched the page, the reset was not clean enough.</p>
+
+</body>
+</html>

@@ -1,0 +1,38 @@
+name: Build extension
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate manifest
+        run: node -e "JSON.parse(require('fs').readFileSync('extension/manifest.json','utf8')); console.log('manifest ok')"
+
+      - name: Package extension
+        run: |
+          VERSION=$(node -p "require('./extension/manifest.json').version")
+          cd extension
+          zip -r "../decreased-productivity-waspline-${VERSION}.zip" .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: decreased-productivity-waspline
+          path: decreased-productivity-waspline-*.zip
+          if-no-files-found: error

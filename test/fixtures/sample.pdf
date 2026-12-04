@@ -1,0 +1,66 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 844 >>
+stream
+BT
+/F1 22 Tf
+72 720 Td
+(WaspLine PDF Reader test document) Tj
+/F1 13 Tf
+0 -32 Td
+() Tj
+0 -18 Td
+(This is a simple one-page PDF used to verify that the reader) Tj
+0 -18 Td
+(loads the document, renders the page canvas, builds the PDF.js) Tj
+0 -18 Td
+(text layer, and applies the WaspLine color gradient.) Tj
+0 -18 Td
+() Tj
+0 -18 Td
+(The quick brown fox jumps over the lazy dog. The quick brown) Tj
+0 -18 Td
+(fox jumps over the lazy dog. The quick brown fox jumps over) Tj
+0 -18 Td
+(the lazy dog. The quick brown fox jumps over the lazy dog.) Tj
+0 -18 Td
+() Tj
+0 -18 Td
+(A second paragraph makes line grouping and paragraph detection) Tj
+0 -18 Td
+(easier to inspect. It should wrap across several lines when) Tj
+0 -18 Td
+(the text view is active.) Tj
+0 -18 Td
+() Tj
+0 -18 Td
+(Scanned pages would have no text layer; this page does.) Tj
+0 -18 Td
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001136 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1206
+%%EOF
