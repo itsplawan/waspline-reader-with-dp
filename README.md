@@ -229,6 +229,8 @@ artifact.
   file; this remains a personal/local build unless you have permission from the
   author.
 - **WaspLine Reader** by corollari - [Unlicense](https://github.com/corollari/waspline-reader/blob/master/LICENSE).
+- **BeeLine Reader** - the colour-gradient reading concept that inspired this
+  project. This build uses WaspLine's open-source approach, not BeeLine code.
 - **PDF.js** by Mozilla and contributors - [Apache-2.0](https://github.com/mozilla/pdf.js/blob/master/LICENSE).
 - Wasp icon from Icons8's free icon collection.
 
