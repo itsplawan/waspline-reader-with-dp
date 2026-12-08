@@ -26,7 +26,7 @@ required to use it.
 
 | PDF page layout | PDF clean text |
 | --- | --- |
-| ![PDF page layout with gradient text layer](screenshots/pdf-layout.png) | ![Continuous text view of the same PDF with gradients](screenshots/pdf-text.png) |
+| ![PDF page layout with gradient glyphs baked into the canvas](screenshots/pdf-layout.png) | ![Continuous text view of the same PDF with gradients](screenshots/pdf-text.png) |
 
 ## Features
 
@@ -130,6 +130,12 @@ The reader toolbar provides:
 Inside the reader, `Ctrl+Shift+K` toggles the WaspLine gradient and
 `Ctrl+Shift+L` switches between **Layout** and **Text**.
 
+In **Layout** view the gradient is painted directly into the page canvas, one
+colour per character, so images, background banners, and coloured headings stay
+exactly where the PDF put them. The invisible PDF.js text layer remains on top
+for selection and copy/paste. **Text** view extracts the prose and applies one
+CSS gradient per visual line.
+
 Scanned PDFs have no text layer, so the layout view shows the page image and the
 text view cannot extract prose. PDF forms, signatures, and annotations are
 read-only here; use **Open original** for those.
@@ -208,8 +214,9 @@ artifact.
 
 - Only top-level PDF navigations are intercepted. PDFs embedded in a page stay
   with the page.
-- WaspLine works on normal DOM text. Shadow DOM, canvas text, and cross-origin
-  iframes are not covered.
+- The WaspLine content script works on normal DOM text. Shadow DOM and
+  cross-origin iframes are not covered, and canvas-rendered text on ordinary
+  pages is left alone. The bundled PDF reader handles PDF canvases itself.
 - Very dynamic pages may need **Fast** mode or a reload after the page settles.
 - The reader depends on the PDF's text layer. Scanned documents need OCR before
   the text view is useful.

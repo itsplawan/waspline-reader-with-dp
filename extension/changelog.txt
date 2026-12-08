@@ -1,3 +1,9 @@
+v0.47.1 (2026-12-08)
+- Paint PDF WaspLine colours into the page canvas one character at a time so
+  banners, images, and headings stay intact and text no longer doubles up.
+- Sample each line's background for readable light text on dark banners.
+- Invert mode and gradient toggles no longer require a full page re-render.
+
 v0.47.0 (2026-12-04)
 - Ported Decreased Productivity to Manifest V3 (Chrome/Edge/Brave/Vivaldi).
 - Added WaspLine Reader as a reversible full/fast content-script engine.

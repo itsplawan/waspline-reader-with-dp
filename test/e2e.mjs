@@ -253,8 +253,8 @@ async function main() {
         pages: document.querySelectorAll(".pdf-page").length,
         canvases: document.querySelectorAll(".pdf-page canvas").length,
         textSpans: document.querySelectorAll(".textLayer span").length,
-        gradientSpans: [...document.querySelectorAll(".textLayer span")]
-          .filter((s) => s.style.backgroundImage).length,
+        colorizedPages: [...document.querySelectorAll(".pdf-page")]
+          .filter((p) => p.dataset.wasp === "1").length,
         error: !document.getElementById("errorPanel").hidden
       }))()`
     );
@@ -263,7 +263,51 @@ async function main() {
 
   check("PDF reader renders a page canvas", layout?.canvases === 1, layout);
   check("PDF reader builds a text layer", layout?.textSpans > 0, layout);
-  check("PDF layout applies WaspLine", layout?.gradientSpans > 0, layout);
+  check("PDF layout applies WaspLine", layout?.colorizedPages > 0, layout);
+
+  // WaspLine colours are baked into the canvas, so count saturated pixels in
+  // the page image rather than looking for CSS gradients on text spans.
+  const colorRatioExpr = `(() => {
+    const canvas = document.querySelector(".pdf-page canvas");
+    if (!canvas) return null;
+    const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+    let colored = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (mx > 90 && mx - mn > 50) colored++;
+    }
+    return { colored, total: data.length / 4, ratio: colored / (data.length / 4) };
+  })()`;
+
+  // Sample the first body line area to verify the page canvas itself carries
+  // the gradient (not the transparent HTML text layer).
+  const darkRatioExpr = `(() => {
+    const span = document.querySelector(".textLayer span");
+    const canvas = document.querySelector(".pdf-page canvas");
+    if (!span || !canvas) return null;
+    const sr = span.getBoundingClientRect();
+    const cr = canvas.getBoundingClientRect();
+    const sx = canvas.width / cr.width;
+    const sy = canvas.height / cr.height;
+    const x = Math.max(0, Math.floor((sr.left - cr.left) * sx));
+    const y = Math.max(0, Math.floor((sr.top - cr.top) * sy));
+    const w = Math.max(1, Math.min(canvas.width - x, Math.ceil(sr.width * sx)));
+    const h = Math.max(1, Math.min(canvas.height - y, Math.ceil(sr.height * sy)));
+    const data = canvas.getContext("2d").getImageData(x, y, w, h).data;
+    let dark = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if ((data[i] + data[i + 1] + data[i + 2]) / 3 < 100) dark++;
+    }
+    return { dark, total: data.length / 4, ratio: dark / (data.length / 4) };
+  })()`;
+
+  const colored = await tab.evaluate(pdfCtx.id, colorRatioExpr);
+  check(
+    "PDF canvas glyphs are colorised while WaspLine is on",
+    colored && colored.ratio > 0.001,
+    colored
+  );
 
   const surfaces = await tab.evaluate(
     pdfCtx.id,
@@ -303,9 +347,26 @@ async function main() {
   await sleep(600);
   const off = await tab.evaluate(
     pdfCtx.id,
-    `[...document.querySelectorAll(".textLayer span")].filter((s) => s.style.backgroundImage).length`
+    `(() => ({
+      colorizedPages: [...document.querySelectorAll(".pdf-page")]
+        .filter((p) => p.dataset.wasp === "1").length,
+      textBackgrounds: [...document.querySelectorAll(".textLayer span")]
+        .filter((s) => s.style.backgroundImage).length
+    }))()`
   );
-  check("PDF WaspLine toggle removes gradients", off === 0, off);
+  check(
+    "PDF WaspLine toggle removes the gradient",
+    off.colorizedPages === 0 && off.textBackgrounds === 0,
+    off
+  );
+
+  await sleep(1000);
+  const restored = await tab.evaluate(pdfCtx.id, darkRatioExpr);
+  check(
+    "PDF canvas text returns when WaspLine is off",
+    restored && restored.ratio > 0.05,
+    restored
+  );
 
   await tab.evaluate(pdfCtx.id, `document.getElementById("waspToggle").click()`);
   await tab.evaluate(pdfCtx.id, `document.getElementById("viewText").click()`);

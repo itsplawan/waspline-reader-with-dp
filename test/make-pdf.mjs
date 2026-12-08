@@ -29,12 +29,21 @@ function escapePdf(s) {
 }
 
 const content = [];
+// Dark title banner: verifies that the textless canvas keeps page graphics
+// while the gradient text layer replaces the white title glyphs.
+content.push("0.08 0.08 0.08 rg");
+content.push("60 744 492 40 re f");
 content.push("BT");
-content.push("/F1 22 Tf");
-content.push("72 720 Td");
+content.push("/F1 20 Tf");
+content.push("1 1 1 rg");
+content.push("72 756 Td");
 content.push(`(${escapePdf(lines[0])}) Tj`);
+content.push("ET");
+
+content.push("BT");
 content.push("/F1 13 Tf");
-content.push("0 -32 Td");
+content.push("0 0 0 rg");
+content.push("72 710 Td");
 for (let i = 1; i < lines.length; i++) {
   content.push(`(${escapePdf(lines[i])}) Tj`);
   content.push("0 -18 Td");

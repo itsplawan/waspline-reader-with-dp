@@ -488,6 +488,9 @@
         var span = document.createElement('span');
         span.className = CHAR_CLASS;
         span.setAttribute(CHAR_ATTR, '1');
+        // Decorative shadows would survive under the gradient and look like a
+        // muddy second copy of every glyph.
+        span.style.setProperty('text-shadow', 'none', 'important');
         span.appendChild(document.createTextNode(value.charAt(c)));
         frag.appendChild(span);
         spans.push(span);
@@ -615,6 +618,7 @@
     block.style.setProperty('background-clip', 'text', 'important');
     block.style.setProperty('color', 'transparent', 'important');
     block.style.setProperty('-webkit-text-fill-color', 'transparent', 'important');
+    block.style.setProperty('text-shadow', 'none', 'important');
 
     trackedRoots.push({ root: block, block: block, mode: 'fast' });
     fastBlockIndex = index + 1;
@@ -723,6 +727,7 @@
             rec.block.style.removeProperty('background-clip');
             rec.block.style.removeProperty('color');
             rec.block.style.removeProperty('-webkit-text-fill-color');
+            rec.block.style.removeProperty('text-shadow');
           } catch (e) { /* ignore */ }
         }
 

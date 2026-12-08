@@ -4,6 +4,7 @@ dist/
 
 # Upstream archives and extracted dependency sources
 _src/
+*.crx
 
 # Node
 node_modules/

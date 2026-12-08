@@ -255,7 +255,7 @@ function normalizeHex(input, fallback) {
  * When the effective background is dark (or invert is on) and auto-contrast is
  * enabled, colours are lightened so the gradient stays readable.
  */
-function paletteFor(isDark, baseOverride) {
+function paletteFor(isDark, baseOverride, ignoreTheme = false) {
 	let c1 = parseColor(settings.wpColor1, { r: 0, g: 0, b: 255 });
 	let c2 = parseColor(settings.wpColor2, { r: 255, g: 0, b: 0 });
 	let base = baseOverride
@@ -264,7 +264,7 @@ function paletteFor(isDark, baseOverride) {
 		? parseColor(settings.s_text, { r: 0, g: 0, b: 0 })
 		: parseColor(settings.wpTextColor, { r: 0, g: 0, b: 0 });
 	const auto = isTrue(settings.wpAutoContrast);
-	if (isDark && (auto || state.dark)) {
+	if (isDark && (auto || (!ignoreTheme && state.dark))) {
 		c1 = lighten(c1, 0.45);
 		c2 = lighten(c2, 0.45);
 		base = lighten(base, 0.88);
@@ -406,6 +406,7 @@ function resetDocument() {
 	for (const e of state.layout.entries) {
 		try {
 			e.renderTask?.cancel();
+			e.canvasTask?.cancel();
 		} catch {
 			/* ignore */
 		}
@@ -592,9 +593,17 @@ function buildLayout() {
 			el: pageEl,
 			canvas: null,
 			textLayer: null,
+			page: null,
+			viewport: null,
+			cssWidth: 0,
+			cssHeight: 0,
 			state: "idle",
 			renderTask: null,
-			bgDark: false,
+			canvasTask: null,
+			canvasToken: 0,
+			canvasMode: "none",
+			colorized: false,
+			lines: null,
 			hasText: true,
 		};
 		sizeLayoutEntry(entry);
@@ -642,6 +651,112 @@ function renderNearbyLayout() {
 	}
 }
 
+/**
+ * Re-render a page canvas in one of two modes:
+ *   normal - PDF.js paints the page exactly as authored
+ *   color  - full page, with per-character WaspLine colours baked in
+ *
+ * Keeping the colours inside the canvas (instead of styling the HTML text
+ * layer) means selections, images and background banners are untouched and
+ * there is no second, offset copy of the glyphs underneath.
+ */
+async function renderEntryCanvas(entry, mode) {
+	if (!state.pdf || !entry.canvas) return false;
+
+	const token = state.renderToken;
+	const ltoken = state.layoutToken;
+	const taskToken = ++entry.canvasToken;
+
+	if (entry.canvasTask) {
+		try {
+			entry.canvasTask.cancel();
+		} catch {
+			// already finished
+		}
+		entry.canvasTask = null;
+	}
+
+	let restoreFillText = null;
+	try {
+		const page = entry.page || (entry.page = await state.pdf.getPage(entry.num));
+		if (
+			token !== state.renderToken ||
+			ltoken !== state.layoutToken ||
+			taskToken !== entry.canvasToken
+		) {
+			return false;
+		}
+
+		const viewport = entry.viewport || page.getViewport({ scale: state.scale });
+		const outputScale = window.devicePixelRatio || 1;
+		const transform =
+			outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
+		const ctx = entry.canvas.getContext("2d", { alpha: false });
+		ctx.clearRect(0, 0, entry.canvas.width, entry.canvas.height);
+
+		if (mode === "color" && entry.lines && entry.lines.length) {
+			const deviceScale =
+				entry.canvas.width / Math.max(1, entry.cssWidth || viewport.width);
+			restoreFillText = installTextColorizer(ctx, entry.lines, deviceScale);
+		}
+
+		const task = page.render({
+			canvasContext: ctx,
+			viewport,
+			transform,
+			background: "rgb(255,255,255)",
+		});
+		entry.canvasTask = task;
+		await task.promise;
+
+		if (
+			token !== state.renderToken ||
+			ltoken !== state.layoutToken ||
+			taskToken !== entry.canvasToken
+		) {
+			return false;
+		}
+
+		entry.canvasMode = mode;
+		entry.colorized = mode === "color";
+		entry.el.dataset.wasp = entry.colorized ? "1" : "0";
+		return true;
+	} catch (err) {
+		if (err && err.name !== "RenderingCancelledException") {
+			console.warn("WaspLine PDF: canvas render failed", entry.num, err);
+		}
+		return false;
+	} finally {
+		if (restoreFillText) restoreFillText();
+		if (taskToken === entry.canvasToken) entry.canvasTask = null;
+	}
+}
+
+/** Paint WaspLine colours into an already-rendered page. */
+async function colorizeEntry(entry, force = false) {
+	if (!entry.canvas || !entry.textLayer || !entry.hasText) return false;
+	if (entry.colorized && !force) return true;
+
+	// The canvas currently shows PDF.js's own colours (or a previous WaspLine
+	// pass). Build the line map from it before repainting; if that fails the
+	// original page stays visible instead of a blank one.
+	if (!entry.lines || entry.lines.length === 0) {
+		entry.lines = buildLayoutLines(entry);
+		if (entry.lines.length === 0) return false;
+	} else {
+		refreshLinePalettes(entry.lines);
+	}
+
+	if (!state.waspOn) return false;
+	return renderEntryCanvas(entry, "color");
+}
+
+/** Restore PDF.js's own text colours. */
+async function decolorizeEntry(entry) {
+	if (!entry.colorized && entry.canvasMode === "normal") return true;
+	return renderEntryCanvas(entry, "normal");
+}
+
 async function renderLayoutPage(entry) {
 	if (entry.state === "rendering" || entry.state === "done") return;
 	entry.state = "rendering";
@@ -652,8 +767,12 @@ async function renderLayoutPage(entry) {
 	try {
 		const page = await state.pdf.getPage(num);
 		if (token !== state.renderToken || ltoken !== state.layoutToken) return;
+		entry.page = page;
 
 		const viewport = page.getViewport({ scale: state.scale });
+		entry.viewport = viewport;
+		entry.cssWidth = viewport.width;
+		entry.cssHeight = viewport.height;
 		entry.el.style.width = Math.round(viewport.width) + "px";
 		entry.el.style.height = Math.round(viewport.height) + "px";
 		entry.el.style.setProperty("--scale-factor", String(state.scale));
@@ -662,23 +781,15 @@ async function renderLayoutPage(entry) {
 		const outputScale = window.devicePixelRatio || 1;
 		canvas.width = Math.floor(viewport.width * outputScale);
 		canvas.height = Math.floor(viewport.height * outputScale);
-		const ctx = canvas.getContext("2d", { alpha: false });
-		const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
+		entry.canvas = canvas;
 
-		const renderTask = page.render({
-			canvasContext: ctx,
-			viewport,
-			transform,
-			background: "rgb(255,255,255)",
-		});
-		entry.renderTask = renderTask;
-		await renderTask.promise;
+		// Paint the page as authored. The WaspLine pass follows the text layer,
+		// because the line map is read from that layer.
+		await renderEntryCanvas(entry, "normal");
 		if (token !== state.renderToken || ltoken !== state.layoutToken) return;
 
-		entry.canvas = canvas;
-		entry.bgDark = sampleCanvasIsDark(canvas);
-
-		// Text layer overlay (PDF.js 6 TextLayer).
+		// Text layer overlay (PDF.js 6 TextLayer). It stays transparent and
+		// supplies selection/search while the canvas carries the glyphs.
 		let hasText = false;
 		try {
 			const textContent = await page.getTextContent();
@@ -701,19 +812,17 @@ async function renderLayoutPage(entry) {
 				});
 				await textLayer.render();
 				if (token !== state.renderToken || ltoken !== state.layoutToken) return;
-
-				if (state.waspOn) {
-					applyLayoutGradient(
-						textLayerDiv,
-						state.dark || entry.bgDark
-					);
-				}
 			}
 		} catch (err) {
 			// Text layer is best-effort; the canvas still shows the page.
 			console.warn("WaspLine PDF: text layer failed", err);
 		}
 		entry.hasText = hasText;
+
+		if (state.waspOn && hasText) {
+			await colorizeEntry(entry);
+			if (token !== state.renderToken || ltoken !== state.layoutToken) return;
+		}
 
 		// Insert canvas under the (already appended) text layer, then clean up.
 		entry.el.insertBefore(canvas, entry.el.firstChild);
@@ -729,23 +838,6 @@ async function renderLayoutPage(entry) {
 
 		entry.state = "done";
 		entry.renderTask = null;
-
-		// Web fonts can shift glyph widths slightly; re-apply once they load.
-		if (state.waspOn && hasText && document.fonts && document.fonts.ready) {
-			document.fonts.ready
-				.then(() => {
-					if (
-						token === state.renderToken &&
-						ltoken === state.layoutToken &&
-						state.waspOn &&
-						entry.state === "done" &&
-						entry.textLayer
-					) {
-						applyLayoutGradient(entry.textLayer, state.dark || entry.bgDark);
-					}
-				})
-				.catch(() => {});
-		}
 	} catch (err) {
 		if (err && err.name === "RenderingCancelledException") {
 			entry.state = "idle";
@@ -756,133 +848,237 @@ async function renderLayoutPage(entry) {
 	}
 }
 
-/** Estimate whether a rendered canvas page is predominantly dark. */
-function sampleCanvasIsDark(canvas) {
-	try {
-		const ctx = canvas.getContext("2d");
-		const w = canvas.width;
-		const h = canvas.height;
-		if (!w || !h) return false;
-		const stepX = Math.max(1, Math.floor(w / 40));
-		const stepY = Math.max(1, Math.floor(h / 40));
-		const data = ctx.getImageData(0, 0, w, h).data;
-		let sum = 0;
-		let n = 0;
-		for (let y = 0; y < h; y += stepY) {
-			for (let x = 0; x < w; x += stepX) {
-				const i = (y * w + x) * 4;
-				const r = data[i];
-				const g = data[i + 1];
-				const b = data[i + 2];
-				sum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
-				n++;
+/**
+ * Return true when the dominant colour behind a text line is dark.
+ * Coordinates are CSS pixels relative to the page/canvas, so the sample works
+ * before the canvas is inserted into the document.
+ *
+ * Glyphs are avoided by sampling thin bands just outside the line box, which
+ * keeps white text on a dark banner readable even when the glyphs themselves
+ * cover much of the box. Falls back to the box interior if there is no room.
+ */
+function lineBackgroundIsDark(canvas, cssWidth, cssHeight, left, top, right, bottom) {
+	if (!canvas || !cssWidth || !cssHeight) return null;
+	const sx = canvas.width / cssWidth;
+	const sy = canvas.height / cssHeight;
+	const pad = clamp((bottom - top) * 0.35, 2, 6);
+
+	const bands = [
+		[left - pad, top - pad, right + pad, top - 1],
+		[left - pad, bottom + 1, right + pad, bottom + pad],
+		[left - pad, top, left - 1, bottom],
+		[right + 1, top, right + pad, bottom],
+	];
+
+	const bins = [0, 0, 0, 0, 0, 0, 0, 0];
+	let samples = 0;
+	const addBand = (x0, y0, x1, y1) => {
+		const x = clamp(Math.floor(x0 * sx), 0, canvas.width - 1);
+		const y = clamp(Math.floor(y0 * sy), 0, canvas.height - 1);
+		const w = clamp(Math.ceil((x1 - x0) * sx), 0, canvas.width - x);
+		const h = clamp(Math.ceil((y1 - y0) * sy), 0, canvas.height - y);
+		if (w <= 0 || h <= 0) return;
+		try {
+			const data = canvas.getContext("2d").getImageData(x, y, w, h).data;
+			// Sample a grid rather than every device pixel.
+			const stride = Math.max(4, Math.floor((w * h) / 1200) * 4);
+			for (let i = 0; i < data.length; i += stride) {
+				const lum = (data[i] + data[i + 1] + data[i + 2]) / 765;
+				bins[Math.min(7, Math.floor(lum * 8))]++;
+				samples++;
 			}
+		} catch {
+			// Ignore a band that cannot be read.
 		}
-		return n > 0 && sum / n / 255 < 0.45;
+	};
+
+	try {
+		for (const [x0, y0, x1, y1] of bands) addBand(x0, y0, x1, y1);
+		// Too little surrounding space (e.g. a tightly cropped page): sample
+		// the line box itself and let the modal bin decide.
+		if (samples < 40) addBand(left, top, right, bottom);
+		if (samples < 10) return null;
+		let best = 0;
+		for (let i = 1; i < bins.length; i++) if (bins[i] > bins[best]) best = i;
+		return (best + 0.5) / bins.length < 0.45;
 	} catch {
-		return false;
+		return null;
 	}
 }
 
 /**
- * Apply the WaspLine gradient across each visual line of a PDF.js text layer.
- * Spans on the same line share one continuous gradient; direction alternates
- * per line.
+ * Build the visual line map used by the canvas colouriser. Geometry comes
+ * from the PDF.js text layer (which already groups runs into lines); the
+ * background darkness of each line is sampled around it on the page canvas.
  */
-function applyLayoutGradient(textLayerDiv, isDark) {
+function buildLayoutLines(entry) {
+	const textLayerDiv = entry.textLayer;
+	if (!textLayerDiv || !entry.canvas) return [];
+
+	const pageRect = entry.el.getBoundingClientRect();
 	const spans = Array.from(textLayerDiv.querySelectorAll("span")).filter(
 		(s) =>
 			!s.classList.contains("markedContent") &&
 			s.textContent &&
 			s.textContent.trim() !== ""
 	);
-	if (spans.length === 0) return;
+	if (spans.length === 0) return [];
 
 	const items = spans.map((span) => {
 		const r = span.getBoundingClientRect();
-		return { span, left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height };
+		let left = r.left - pageRect.left;
+		let top = r.top - pageRect.top;
+		let width = r.width;
+		let height = r.height;
+		if (!width || !height) {
+			left = span.offsetLeft;
+			top = span.offsetTop;
+			width = span.offsetWidth;
+			height = span.offsetHeight;
+		}
+		return { left, right: left + width, top, bottom: top + height, height };
 	});
 
 	// Median height drives the line-grouping tolerance.
-	const heights = items.map((i) => i.height).filter((h) => h > 0).sort((a, b) => a - b);
+	const heights = items
+		.map((i) => i.height)
+		.filter((h) => h > 0)
+		.sort((a, b) => a - b);
 	const medH = heights.length ? heights[Math.floor(heights.length / 2)] : 10;
 	const tol = Math.max(2, medH * 0.55);
 
 	items.sort((a, b) => a.top - b.top || a.left - b.left);
 
-	const lines = [];
+	const groups = [];
 	for (const it of items) {
-		const last = lines[lines.length - 1];
+		const last = groups[groups.length - 1];
 		const midY = (it.top + it.bottom) / 2;
-		if (last && Math.abs((last.top + last.bottom) / 2 - midY) <= tol) {
-			last.items.push(it);
+		if (last && Math.abs(last.midY - midY) <= tol) {
+			last.left = Math.min(last.left, it.left);
+			last.right = Math.max(last.right, it.right);
 			last.top = Math.min(last.top, it.top);
 			last.bottom = Math.max(last.bottom, it.bottom);
+			last.midY = (last.top + last.bottom) / 2;
 		} else {
-			lines.push({ items: [it], top: it.top, bottom: it.bottom });
+			groups.push({
+				left: it.left,
+				right: it.right,
+				top: it.top,
+				bottom: it.bottom,
+				midY,
+			});
 		}
 	}
 
-	// PDF pages are white paper even when the DP reader chrome is dark, so the
-	// fade-out color must follow the page, not the DP text color. Use white
-	// when the page is inverted/dark and black on normal pages.
-	const pal = paletteFor(
-		isDark,
-		isDark ? { r: 255, g: 255, b: 255 } : { r: 0, g: 0, b: 0 }
-	);
-	const fade = fadePercent(settings.wpGradientSize);
-
-	lines.forEach((line, idx) => {
-		line.items.sort((a, b) => a.left - b.left);
-		const lineLeft = line.items[0].left;
-		const lineRight = Math.max(...line.items.map((i) => i.right));
-		const lineWidth = Math.max(1, lineRight - lineLeft);
-		// Even lines start at the right edge (270deg), odd lines at the left
-		// (90deg), matching the original WaspLine left/right alternation.
-		const dir = idx % 2 === 0 ? 270 : 90;
-		const active = Math.floor(idx / 2) % 2 === 0 ? pal.c1 : pal.c2;
-		const image = lineGradient(dir, pal, fade, active);
-
-		for (const it of line.items) {
-			const offset = it.left - lineLeft;
-			const st = it.span.style;
-			st.backgroundImage = image;
-			st.backgroundSize = `${lineWidth}px 100%`;
-			st.backgroundPosition = `${-offset}px 0px`;
-			st.backgroundRepeat = "no-repeat";
-			st.webkitBackgroundClip = "text";
-			st.backgroundClip = "text";
-			st.color = "transparent";
-			st.webkitTextFillColor = "transparent";
-		}
+	const cssWidth = entry.cssWidth || entry.el.offsetWidth;
+	const cssHeight = entry.cssHeight || entry.el.offsetHeight;
+	const lines = groups.map((line, index) => {
+		let isDark = lineBackgroundIsDark(
+			entry.canvas,
+			cssWidth,
+			cssHeight,
+			line.left,
+			line.top,
+			line.right,
+			line.bottom
+		);
+		if (isDark == null) isDark = false;
+		return {
+			...line,
+			index,
+			height: Math.max(1, line.bottom - line.top),
+			isDark,
+		};
 	});
-	textLayerDiv.classList.add("waspline");
+
+	refreshLinePalettes(lines);
+	return lines;
 }
 
-/** Remove all WaspLine inline styles from a text layer. */
-function clearLayoutGradient(textLayerDiv) {
-	textLayerDiv.classList.remove("waspline");
-	for (const s of textLayerDiv.querySelectorAll("span")) {
-		const st = s.style;
-		st.backgroundImage = "";
-		st.backgroundSize = "";
-		st.backgroundPosition = "";
-		st.backgroundRepeat = "";
-		st.webkitBackgroundClip = "";
-		st.backgroundClip = "";
-		st.color = "";
-		st.webkitTextFillColor = "";
+/** Recompute per-line colours after a settings or theme change. */
+function refreshLinePalettes(lines) {
+	if (!lines) return;
+	const fade = fadePercent(settings.wpGradientSize);
+	for (const line of lines) {
+		const isDark = line.isDark === true;
+		const pal = paletteFor(
+			isDark,
+			isDark ? { r: 255, g: 255, b: 255 } : { r: 0, g: 0, b: 0 },
+			// The canvas is painted before the reader's CSS inversion, so the
+			// palette follows the page itself, not the inverted view.
+			true
+		);
+		line.base = pal.base;
+		line.active =
+			Math.floor(line.index / 2) % 2 === 0 ? pal.c1 : pal.c2;
+		line.dir = line.index % 2 === 0 ? 270 : 90;
+		line.fade = fade;
 	}
+}
+
+/** Colour of a line at CSS x, matching the WaspLine CSS gradient. */
+function lineColorAt(line, x) {
+	const width = Math.max(1, line.right - line.left);
+	const t =
+		line.dir === 90
+			? (x - line.left) / width
+			: (line.right - x) / width;
+	if (line.fade <= 0) return line.base;
+	const k = clamp(t, 0, 1) / (line.fade / 100);
+	return mixColor(line.active, line.base, clamp(k, 0, 1));
+}
+
+/**
+ * Temporarily teach a 2D context to colour each glyph as PDF.js draws it.
+ * Works on the per-character fillText calls emitted by the renderer, so the
+ * gradient is baked into the page canvas instead of overlaid as HTML.
+ */
+function installTextColorizer(ctx, lines, deviceScale) {
+	const original = ctx.fillText;
+	const findLine = (x, y) => {
+		let best = null;
+		let bestDy = Infinity;
+		for (const line of lines) {
+			const pad = Math.max(2, line.height * 0.25);
+			if (y < line.top - pad || y > line.bottom + pad) continue;
+			if (x >= line.left - 6 && x <= line.right + 6) return line;
+			const dy = Math.abs(y - line.midY);
+			if (dy < bestDy) {
+				best = line;
+				bestDy = dy;
+			}
+		}
+		return best;
+	};
+
+	ctx.fillText = function (text, x, y, maxWidth) {
+		try {
+			const m = this.getTransform();
+			const px = (m.a * x + m.c * y + m.e) / deviceScale;
+			const py = (m.b * x + m.d * y + m.f) / deviceScale;
+			const line = findLine(px, py);
+			if (line) this.fillStyle = cssRgb(lineColorAt(line, px));
+		} catch {
+			// Fall back to PDF.js's own colour if the transform is unavailable.
+		}
+		return maxWidth === undefined
+			? original.call(this, text, x, y)
+			: original.call(this, text, x, y, maxWidth);
+	};
+
+	return () => {
+		ctx.fillText = original;
+	};
 }
 
 /** Re-apply / clear WaspLine across every already-rendered layout page. */
-function refreshLayoutGradients() {
+function refreshLayoutGradients(force = false) {
 	for (const entry of state.layout.entries) {
-		if (!entry.textLayer || entry.state !== "done") continue;
+		if (!entry.canvas || entry.state !== "done") continue;
 		if (state.waspOn && entry.hasText) {
-			applyLayoutGradient(entry.textLayer, state.dark || entry.bgDark);
+			colorizeEntry(entry, force).catch(() => {});
 		} else {
-			clearLayoutGradient(entry.textLayer);
+			decolorizeEntry(entry).catch(() => {});
 		}
 	}
 }
@@ -1159,8 +1355,10 @@ function setView(view, { preserveScroll = true } = {}) {
 
 	if (isLayout) {
 		if (state.layout.entries.length === 0) buildLayout();
+		else refreshLayoutGradients();
 	} else {
 		if (state.text.entries.length === 0) buildText();
+		else refreshTextGradients();
 	}
 	if (!preserveScroll) window.scrollTo(0, 0);
 	requestAnimationFrame(updateCurrentPage);
@@ -1236,6 +1434,7 @@ function rebuildLayoutAtScale() {
 	for (const e of state.layout.entries) {
 		try {
 			e.renderTask?.cancel();
+			e.canvasTask?.cancel();
 		} catch {
 			/* ignore */
 		}
@@ -1281,9 +1480,10 @@ function toggleDark() {
 	state.dark = !state.dark;
 	sessionSet("wl.dark", state.dark ? "1" : "0");
 	applyTheme();
-	// The inverted canvas + gradient colours both change with the theme.
-	if (state.view === "layout") refreshLayoutGradients();
-	else refreshTextGradients();
+	// The layout canvas is coloured before the CSS inversion, so its glyphs
+	// invert together with the page and need no re-render. The clean text view
+	// paints gradients in CSS, so it does need a refresh.
+	if (state.view !== "layout") refreshTextGradients();
 }
 
 // ===========================================================================
@@ -1525,7 +1725,7 @@ function wireStorageChanges() {
 		}
 		if (themeChanged) applyTheme();
 		if (gradientChanged) {
-			if (state.view === "layout") refreshLayoutGradients();
+			if (state.view === "layout") refreshLayoutGradients(true);
 			else refreshTextGradients();
 		}
 	});

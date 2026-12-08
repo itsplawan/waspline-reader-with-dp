@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.47.1 — 2026-12-08
+
+- Painted PDF WaspLine colours directly into the page canvas, one colour per
+  character, instead of styling the PDF.js text layer. Background banners,
+  images, and coloured headings now stay intact, and the gradient no longer
+  produces a second, offset copy of the text.
+- Sample each line's own background so light text on a dark banner stays
+  readable.
+- Kept the text layer transparent for selection and copy/paste in layout view.
+- Dark mode now inverts the colourised canvas together with the page, so
+  toggling **Invert** no longer needs a page re-render.
+- Removed decorative text shadows while WaspLine is active.
+
 ## 0.47.0 — 2026-12-04
 
 - Ported Decreased Productivity to Manifest V3 so it runs in current Chrome,
