@@ -1,3 +1,7 @@
+v0.49.2 (2026-12-09)
+- PDFs open at 100% instead of auto-fitting up to 200%; Fit is still available.
+- Edge build updated to include the gesture-zoom fix.
+
 v0.48.0 (2026-12-08)
 - Added browser commands for every action, so Chrome/Edge, Brave, and Vivaldi
   list them in chrome://extensions/shortcuts and they can be rebound there.

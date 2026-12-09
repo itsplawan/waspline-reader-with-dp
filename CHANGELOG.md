@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.49.2 — 2026-12-09
+
+- PDFs now open at **100%** instead of auto-fitting, which was blowing pages up
+  to 200% on wide windows. The **Fit** button is still available.
+- Updated the installed builds so Edge (previously stuck on 0.49.0) gets the
+  gesture-zoom fix.
+
 ## 0.49.1 — 2026-12-09
 
 - Fixed gesture zoom in the PDF reader. Pinch, trackpad pinch, and `Ctrl`+scroll

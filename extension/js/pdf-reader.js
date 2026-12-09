@@ -494,14 +494,9 @@ async function openPdf(url, { isLocal = false } = {}) {
 		/* keep fallback dims */
 	}
 
-	// Auto-fit width on load so pages are never cut off.
-	try {
-		const avail = Math.max(200, el.viewer.clientWidth - 40);
-		const fit = avail / state.defaultDims.w;
-		state.scale = clamp(fit, 0.35, 2);
-	} catch {
-		state.scale = 1;
-	}
+	// Start at actual size. Auto-fitting blew pages up to 200% on wide
+	// windows; the Fit button is still there for users who want width fit.
+	state.scale = 1;
 	updateZoomLabel();
 
 	showPanel(null);
