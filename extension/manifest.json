@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Decreased Productivity + WaspLine Reader",
-  "version": "0.47.1",
+  "version": "0.48.0",
   "description": "Discreetly surf the web with color-gradient reading. Cloak pages, apply WaspLine gradients, and read PDFs with both.",
   "default_locale": "en",
   "minimum_chrome_version": "120",
@@ -15,6 +15,40 @@
   "action": {
     "default_icon": "img/addressicon/coffee.png",
     "default_title": "Decreased Productivity"
+  },
+  "commands": {
+    "toggle-cloak": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
+      },
+      "description": "Toggle cloak and WaspLine on the current tab"
+    },
+    "toggle-waspline": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+L",
+        "mac": "Command+Shift+L"
+      },
+      "description": "Toggle WaspLine gradients on the current tab"
+    },
+    "toggle-paranoid": {
+      "suggested_key": {
+        "default": "Alt+P"
+      },
+      "description": "Toggle paranoid cloak mode"
+    },
+    "open-options": {
+      "description": "Open the extension options"
+    },
+    "open-pdf-reader": {
+      "description": "Open the PDF reader"
+    },
+    "pdf-layout-text": {
+      "description": "Switch the PDF reader between layout and text views"
+    },
+    "pdf-toggle-invert": {
+      "description": "Toggle dark inverted pages in the PDF reader"
+    }
   },
   "background": {
     "service_worker": "js/background.js"

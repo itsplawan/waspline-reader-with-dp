@@ -5,7 +5,7 @@
 'use strict';
 
 const DEFAULT_SETTINGS = {
-  version: '0.47.1',
+  version: '0.48.0',
   enable: 'true',
   enableToggle: 'true',
   hotkey: 'CTRL SHIFT K',
@@ -73,6 +73,7 @@ let uncloakedTabs = new Set();
 let wasplineTabs = new Set();
 let wasplineOffTabs = new Set();
 let readyPromise = null;
+let browserShortcuts = {};
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -182,8 +183,41 @@ function hotkeyState() {
     hotkey: S.hotkey,
     paranoidhotkey: S.paranoidhotkey,
     wpHotkey: S.wpHotkey,
-    wpEnable: S.wpEnable
+    wpEnable: S.wpEnable,
+    browser: browserShortcuts
   };
+}
+
+function normalizeShortcut(value) {
+  if (!value) return '';
+  return String(value)
+    .toLowerCase()
+    .replace(/command|cmd|meta/g, 'ctrl')
+    .replace(/\+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// The content scripts skip an in-page binding when the matching browser
+// command already owns the same combination, so the action does not fire twice.
+async function refreshBrowserShortcuts() {
+  const map = { cloak: '', waspline: '', paranoid: '' };
+  if (chrome.commands && chrome.commands.getAll) {
+    try {
+      const commands = await chrome.commands.getAll();
+      for (const command of commands) {
+        if (!command || !command.shortcut) continue;
+        if (command.name === 'toggle-cloak') map.cloak = normalizeShortcut(command.shortcut);
+        else if (command.name === 'toggle-waspline')
+          map.waspline = normalizeShortcut(command.shortcut);
+        else if (command.name === 'toggle-paranoid')
+          map.paranoid = normalizeShortcut(command.shortcut);
+      }
+    } catch (_) {
+      // Commands API unavailable.
+    }
+  }
+  browserShortcuts = map;
 }
 
 // ---------------------------------------------------------------------------
@@ -551,6 +585,7 @@ async function toggleParanoid(tab) {
 // ---------------------------------------------------------------------------
 
 async function hotkeyChange() {
+  await refreshBrowserShortcuts();
   const tabs = await chrome.tabs.query({});
   for (const tab of tabs) {
     if (!tab.id || isRestrictedUrl(tab.url)) continue;
@@ -805,6 +840,7 @@ async function onSettingsChanged() {
 // ---------------------------------------------------------------------------
 
 async function getTabState(tab) {
+  await refreshBrowserShortcuts();
   const key = tabKey(tab);
   const on = enabled(tab);
   if (on && !cloakedTabs.has(key)) {
@@ -989,12 +1025,87 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 // ---------------------------------------------------------------------------
+// Browser commands (chrome://extensions/shortcuts)
+// ---------------------------------------------------------------------------
+
+async function activeTab() {
+  const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  return tabs[0] || null;
+}
+
+function isPdfReaderTab(tab) {
+  if (!tab || !tab.url) return false;
+  return tab.url.startsWith(chrome.runtime.getURL('pdf-reader.html'));
+}
+
+async function sendPdfCommand(tabId, command) {
+  const message = { reqtype: 'pdf-command', command };
+  try {
+    await chrome.tabs.sendMessage(tabId, message);
+    return;
+  } catch (_) {
+    // Fall through to the extension-page broadcast below.
+  }
+  try {
+    await chrome.runtime.sendMessage({ ...message, targetTabId: tabId });
+  } catch (_) {
+    // Reader tab may have gone away.
+  }
+}
+
+async function handleCommand(command) {
+  const tab = await activeTab();
+  const reader = isPdfReaderTab(tab);
+
+  switch (command) {
+    case 'toggle-cloak':
+      if (!isTrue(S.enableToggle)) return;
+      if (reader) await sendPdfCommand(tab.id, 'toggle-waspline');
+      else if (tab) await dpHandle(tab);
+      break;
+
+    case 'toggle-waspline':
+      if (!isTrue(S.enableToggle)) return;
+      if (reader) await sendPdfCommand(tab.id, 'layout-text');
+      else if (tab) await wpToggle(tab);
+      break;
+
+    case 'toggle-paranoid':
+      if (!isTrue(S.enableToggle)) return;
+      if (!reader && tab) await toggleParanoid(tab);
+      break;
+
+    case 'open-options':
+      chrome.runtime.openOptionsPage();
+      break;
+
+    case 'open-pdf-reader':
+      chrome.tabs.create({ url: chrome.runtime.getURL('pdf-reader.html') });
+      break;
+
+    case 'pdf-layout-text':
+      if (reader) await sendPdfCommand(tab.id, 'layout-text');
+      break;
+
+    case 'pdf-toggle-invert':
+      if (reader) await sendPdfCommand(tab.id, 'toggle-invert');
+      break;
+  }
+}
+
+chrome.commands.onCommand.addListener(async (command) => {
+  await ensureReady();
+  await handleCommand(command);
+});
+
+// ---------------------------------------------------------------------------
 // Startup
 // ---------------------------------------------------------------------------
 
 async function init() {
   await loadSettings();
   await loadTabState();
+  await refreshBrowserShortcuts();
   await setupContextMenus();
   await updatePdfRules();
   await refreshAllIcons();

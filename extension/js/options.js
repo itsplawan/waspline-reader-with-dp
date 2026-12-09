@@ -257,6 +257,8 @@ document.addEventListener('DOMContentLoaded', function () {
     chrome.tabs.create({ url: chrome.runtime.getURL('pdf-reader.html') });
   });
 
+  $('#openBrowserShortcuts').click(openBrowserShortcuts);
+
   $('#settingsall').click(settingsall);
   $('#importsettings').click(settingsImport);
   $('#savetxt').click(downloadtxt);
@@ -312,19 +314,23 @@ function keyhandle(keypressed) {
 }
 
 function loadCheckbox(id) {
-  document.getElementById(id).checked = isTrue(settings[id]);
+  var el = document.getElementById(id);
+  if (el) el.checked = isTrue(settings[id]);
 }
 
 function loadElement(id) {
-  $('#' + id).val(settings[id]);
+  var el = $('#' + id);
+  if (el.length) el.val(settings[id]);
 }
 
 function saveCheckbox(id) {
-  settings[id] = document.getElementById(id).checked ? 'true' : 'false';
+  var el = document.getElementById(id);
+  if (el) settings[id] = el.checked ? 'true' : 'false';
 }
 
 function saveElement(id) {
-  settings[id] = $('#' + id).val();
+  var el = $('#' + id);
+  if (el.length) settings[id] = el.val();
 }
 
 function closeOptions() {
@@ -341,7 +347,7 @@ function selectAll(id) {
 }
 
 function i18load() {
-  $('#title').html('Decreased Productivity + WaspLine v' + version);
+  $('#title').html('Decreased Productivity + WaspLine');
   $('.i18_default').html(chrome.i18n.getMessage('default'));
   $('.i18_enable').html(chrome.i18n.getMessage('enable'));
   $('.i18_enabled').html(chrome.i18n.getMessage('enabled'));
@@ -407,30 +413,93 @@ function i18load() {
   $('.i18_demo').html(chrome.i18n.getMessage('demo'));
   $('.i18_test1').html(chrome.i18n.getMessage('test1'));
   $('.i18_test2').html(chrome.i18n.getMessage('test2'));
-  $('.i18_savecolours').val(chrome.i18n.getMessage('savecolours'));
-  $('.i18_revertcolours').val(chrome.i18n.getMessage('revertcolours'));
+  setText('.i18_savecolours', chrome.i18n.getMessage('savecolours'));
+  setText('.i18_revertcolours', chrome.i18n.getMessage('revertcolours'));
   $('.i18_domain').html(chrome.i18n.getMessage('domain'));
-  $('.i18_addwhitelist').val('+ ' + chrome.i18n.getMessage('whitelist'));
-  $('.i18_addblacklist').val('+ ' + chrome.i18n.getMessage('blacklist'));
+  setText('.i18_addwhitelist', '+ ' + chrome.i18n.getMessage('whitelist'));
+  setText('.i18_addblacklist', '+ ' + chrome.i18n.getMessage('blacklist'));
   $('.i18_whitelist').html(chrome.i18n.getMessage('whitelist'));
   $('.i18_blacklist').html(chrome.i18n.getMessage('blacklist'));
   $('.i18_clear').html(chrome.i18n.getMessage('clear'));
-  $('.i18_save').val(chrome.i18n.getMessage('save'));
-  $('.i18_close').val(chrome.i18n.getMessage('close'));
-  $('.i18_people').html(chrome.i18n.getMessage('people'));
-  $('.i18_translators').html(chrome.i18n.getMessage('translators'));
-  $('.i18_help').html(chrome.i18n.getMessage('help'));
-  $('.i18_support').html(chrome.i18n.getMessage('support'));
+  setText('.i18_save', chrome.i18n.getMessage('save'));
+  setText('.i18_close', chrome.i18n.getMessage('close'));
   $('#customcssdesc').html(chrome.i18n.getMessage('customcss'));
-  $('.i18_supportimg').attr({
-    alt: chrome.i18n.getMessage('support'),
-    title: chrome.i18n.getMessage('support')
+}
+
+// Set the visible label on either an <input type="button"> or a <button>.
+function setText(selector, text) {
+  $(selector).each(function () {
+    if (this.tagName === 'INPUT') this.value = text;
+    else this.textContent = text;
+  });
+}
+
+function formatShortcut(shortcut) {
+  if (!shortcut) return [];
+  return shortcut
+    .replace(/\s*\+\s*/g, '+')
+    .split('+')
+    .filter(Boolean)
+    .map(function (part) {
+      return part.length === 1 ? part.toUpperCase() : part;
+    });
+}
+
+function renderShortcuts() {
+  var list = document.getElementById('shortcut-list');
+  if (!list) return;
+  if (!chrome.commands || !chrome.commands.getAll) {
+    list.innerHTML = '<p class="note">This browser does not expose shortcut settings.</p>';
+    return;
+  }
+  chrome.commands.getAll(function (commands) {
+    list.innerHTML = '';
+    (commands || []).forEach(function (command) {
+      if (!command.name || command.name === '_execute_action') return;
+      var row = document.createElement('div');
+      row.className = 'shortcut-row' + (command.shortcut ? '' : ' unassigned');
+      var label = document.createElement('span');
+      label.textContent = command.description || command.name;
+      row.appendChild(label);
+      var keys = document.createElement('span');
+      keys.className = 'shortcut-keys';
+      formatShortcut(command.shortcut).forEach(function (part) {
+        var kbd = document.createElement('kbd');
+        kbd.textContent = part;
+        keys.appendChild(kbd);
+      });
+      if (!command.shortcut) {
+        var kbd = document.createElement('kbd');
+        kbd.textContent = 'Not set';
+        keys.appendChild(kbd);
+      }
+      row.appendChild(keys);
+      list.appendChild(row);
+    });
+    if (!list.children.length) {
+      list.innerHTML = '<p class="note">No browser commands are registered.</p>';
+    }
+  });
+}
+
+function openBrowserShortcuts() {
+  var edge = /Edg\//.test(navigator.userAgent);
+  var target = edge
+    ? 'edge://extensions/shortcuts'
+    : 'chrome://extensions/shortcuts';
+  chrome.tabs.create({ url: target }, function () {
+    if (chrome.runtime.lastError) {
+      notification('Open ' + target + ' in the address bar to edit shortcuts.');
+    }
   });
 }
 
 async function loadOptions() {
   document.title = 'DP + WaspLine Options';
   i18load();
+  var pill = document.getElementById('versionPill');
+  if (pill) pill.textContent = 'v' + version;
+  renderShortcuts();
 
   await migrateLegacySettings();
   settings = await storageGet(DEFAULT_SETTINGS);

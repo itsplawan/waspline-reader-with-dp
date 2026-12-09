@@ -1565,6 +1565,7 @@ async function init() {
 	wireEvents();
 	wireDragAndDrop();
 	wireKeyboard();
+	wireMessages();
 	wireStorageChanges();
 	wireOriginalLinks();
 
@@ -1688,6 +1689,35 @@ function wireKeyboard() {
 			setView(state.view === "layout" ? "text" : "layout");
 			return;
 		}
+	});
+}
+
+function wireMessages() {
+	if (!(globalThis.chrome && chrome.runtime && chrome.runtime.onMessage)) return;
+	let myTabId = null;
+	if (chrome.tabs && chrome.tabs.getCurrent) {
+		chrome.tabs.getCurrent((tab) => {
+			myTabId = tab && tab.id;
+		});
+	}
+	chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+		if (!msg || msg.reqtype !== "pdf-command") return false;
+		if (msg.targetTabId != null && myTabId != null && msg.targetTabId !== myTabId) {
+			return false;
+		}
+		switch (msg.command) {
+			case "layout-text":
+				setView(state.view === "layout" ? "text" : "layout");
+				break;
+			case "toggle-invert":
+				toggleDark();
+				break;
+			case "toggle-waspline":
+				toggleWasp();
+				break;
+		}
+		sendResponse({ ok: true });
+		return true;
 	});
 }
 

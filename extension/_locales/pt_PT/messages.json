@@ -135,10 +135,6 @@
       "description": "Green",
       "message": "Verde"
    },
-   "help": {
-      "description": "If you can help translate or improve, please contact me",
-      "message": "Se você pode ajudar a traduzir ou melhorar, por favor contacte-me"
-   },
    "hidetitles": {
       "description": "Hide Page Titles",
       "message": "Page Títulos Esconder"
@@ -194,10 +190,6 @@
    "paranoid": {
       "description": "Paranoid (hide everything)",
       "message": "Paranoid (esconder tudo)"
-   },
-   "people": {
-      "description": "People who bought Andrew coffee",
-      "message": "As pessoas que compraram café Andrew"
    },
    "pink": {
       "description": "Pink",
@@ -307,10 +299,6 @@
       "description": "new tabs from cloaked pages are cloaked",
       "message": "novas guias de páginas cloaked são camufladas"
    },
-   "support": {
-      "description": "Support Andrew!",
-      "message": "Suporte Andrew!"
-   },
    "test1": {
       "description": "A test link",
       "message": "Uma ligação de teste"
@@ -342,10 +330,6 @@
    "paranoidhotkey": {
       "description": "Paranoid Hotkey",
       "message": "Hotkey Paranoid"
-   },
-   "translators": {
-      "description": "People who helped translate",
-      "message": "Pessoas que ajudaram a traduzir"
    },
    "uncloak": {
       "description": "Uncloak",

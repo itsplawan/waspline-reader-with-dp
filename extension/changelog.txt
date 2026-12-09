@@ -1,3 +1,13 @@
+v0.48.0 (2026-12-08)
+- Added browser commands for every action, so Chrome/Edge, Brave, and Vivaldi
+  list them in chrome://extensions/shortcuts and they can be rebound there.
+- Added commands to open Options, open the PDF reader, switch PDF layout/text,
+  and invert PDF pages.
+- Rebuilt the Options page as a modern card layout with a dedicated Shortcuts
+  tab and live command bindings.
+- Removed the PayPal, Bitcoin, donor, and social-media blocks from the Options
+  and update pages.
+
 v0.47.1 (2026-12-08)
 - Paint PDF WaspLine colours into the page canvas one character at a time so
   banners, images, and headings stay intact and text no longer doubles up.
@@ -122,7 +132,6 @@ v0.46.46 - Friday, February 12, 2016
 - improved compatibility with Twitter ("view profile" page)
 - better handling of cloaking manually triggered iframes (e.g. the "View Activity" button in Twitter)
 - now handles images loaded after the initial page load (e.g. "Load More" type pages); relevant if you have set DP to show images that are within a certain resolution
-- added more names to my list of generous coffee-buyers :) (much appreciated, thank you all!)
 
 v0.46.45 - Tuesday, February 9, 2016
 - New default cloak level: SFW0 => cloak images AND videos, instead of hiding videos.
@@ -138,7 +147,6 @@ v0.46.44 - Friday, February 5, 2016
 
 v0.46.43 - Friday, February 5, 2016
 - improve compatibility with Facebook (main timeline post box) and WhatsApp (chat messages - thanks for the bug report, Matthew)
-- added more names to my list of generous coffee-buyers :) *jittery hands*
 
 v0.46.41/v0.46.42 - Thursday, February 4, 2016
 - polished favicon and title hiding behaviour (favicon and page titles now properly hidden/restored)
@@ -179,19 +187,16 @@ v0.46.33 - Wednesday, August 10, 2011
 -added keyboard shortcut (CTRL+F12) to toggle the cloaking of pages! (enabled by default; you can disable this in the Options page)
 -fixed possible memory leak (and intermittent browser crash (?)) (related to the page title cloaking function and an infinite loop)
 -minor updates to the Español locale (thanks Luciano)
--updated coffee-buyer list :)
 
 v0.46.31-0.46.32 - Tuesday, August 9, 2011
 -made blacklist/whitelists easier to read
 -added option to unbold text
 -added Monospace and Serif font options
--(and updated coffee-buyer list :))
 
 v0.46.29-v0.46.30 - Monday, August 1, 2011
 -optimized code (refactored to leverage jQuery for content scripting)
 -added functions to make cloaking more reliable and miss less elements (div, links, spans, and page titles (Facebook would update its title periodically and "undo" the title cloaking... not anymore!))
 -made "Enable Stickiness" disabled by default for fresh installs (Stickiness: new tabs from cloaked pages are cloaked)
--updated coffee-buyer list :)
 
 v0.46.27-v0.46.28 - Thursday, July 28, 2011
 -added "catch-all" code to ensure all link colors are changed (if DP is enabled)
@@ -256,14 +261,13 @@ v0.45 - Sunday, December 5, 2010
 v0.43-v0.44 - Saturday, October 23, 2010
 -v0.43: fixed bug where closing a new tab would uncloak a previously cloaked tab
 -v0.43: added option to leave font type and size unmodified ("-Unchanged-" for Font in Options page)
--v0.44: made Options page more conspicuous (renamed title to "DP Options", made heading, options box and donation image translucent but opaque on hover)
+-v0.44: renamed the title to "DP Options" and adjusted the options box styling
 -----extension size is now 47kB instead of ~240kB (due to removal of 512x512 coffee cup image used in Options page)
 -----please try to use this extension responsibly
 
 v0.40-v0.42 - Tuesday, October 19, 2010
 -fixed minor bugs
 -made text fields and textareas have a dotted outline for increased clarity
--added list of generous donators in Options page (last names abbreviated for privacy); if you donate, you will be added :)
 
 v0.39
 -added ability to set mode: Global or Page-Specific (we're limited to having only one icon in the address bar)

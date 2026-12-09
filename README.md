@@ -24,6 +24,8 @@ required to use it.
 
 <img src="screenshots/options-waspline.png" alt="The WaspLine options tab with preview and PDF settings" width="560">
 
+<img src="screenshots/options-shortcuts.png" alt="The Shortcuts tab listing the live browser commands" width="560">
+
 | PDF page layout | PDF clean text |
 | --- | --- |
 | ![PDF page layout with gradient glyphs baked into the canvas](screenshots/pdf-layout.png) | ![Continuous text view of the same PDF with gradients](screenshots/pdf-text.png) |
@@ -64,18 +66,28 @@ archive root, so they can be unpacked and loaded the same way.
 
 ## Shortcuts
 
-| Shortcut | Action |
+The extension registers real browser commands, so the full list appears in
+`chrome://extensions/shortcuts` (or `edge://extensions/shortcuts`). Rebind them
+there at any time.
+
+| Default | Action |
 | --- | --- |
 | `Ctrl+Shift+K` | Toggle the DP cloak and WaspLine together (when "Apply With Cloak" is on) |
 | `Ctrl+Shift+L` | Toggle WaspLine alone |
 | `Alt+P` | Toggle Paranoid mode |
+| Not set | Open Options |
+| Not set | Open the PDF reader |
+| Not set | Switch the PDF reader between Layout and Text |
+| Not set | Invert PDF pages |
 
-Every shortcut is configurable in **Options -> General / WaspLine** using the
-**Record** buttons.
+Open **Options -> Shortcuts** to see the live bindings and jump straight to the
+browser settings. The **Record** fields on that tab are optional in-page
+fallbacks: if a browser command owns the same combination, the command wins and
+the in-page binding is skipped so the action never fires twice.
 
-Edge may reserve `Ctrl+Shift+K` for **Duplicate Tab**. If it does, either record
-a different DP hotkey in Options, or remap Edge's Duplicate Tab shortcut (for
-example to `Alt+X`) in Edge's shortcut settings.
+Edge may reserve `Ctrl+Shift+K` for **Duplicate Tab**. If it does, assign a
+different key in `edge://extensions/shortcuts`, or remap Edge's Duplicate Tab
+shortcut (for example to `Alt+X`).
 
 ## WaspLine settings
 
@@ -83,7 +95,8 @@ Open **Options -> WaspLine**:
 
 - **Enable WaspLine** - master switch.
 - **Apply With Cloak** - when on, the cloak hotkey applies and removes both.
-- **WaspLine Hotkey** - defaults to `Ctrl+Shift+L` and can be re-recorded.
+- **WaspLine Hotkey** - defaults to `Ctrl+Shift+L` and can be re-recorded as an
+  in-page fallback.
 - **Rendering Mode**:
   - **Full (line-aware)** - per-character gradients grouped by visual line,
     closest to WaspLine. Best for articles.
@@ -128,7 +141,8 @@ The reader toolbar provides:
   malformed files.
 
 Inside the reader, `Ctrl+Shift+K` toggles the WaspLine gradient and
-`Ctrl+Shift+L` switches between **Layout** and **Text**.
+`Ctrl+Shift+L` switches between **Layout** and **Text**. The browser commands of
+the same name are routed to the reader when it is the active tab.
 
 In **Layout** view the gradient is painted directly into the page canvas, one
 colour per character, so images, background banners, and coloured headings stay

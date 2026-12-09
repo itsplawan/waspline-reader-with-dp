@@ -135,10 +135,6 @@
       "description": "Green",
       "message": "그린"
    },
-   "help": {
-      "description": "If you can help translate or improve, please contact me",
-      "message": "당신이 번역 도움 향상시킬 수있다면, 나에게 연락 주시기 바랍니다"
-   },
    "hidetitles": {
       "description": "Hide Page Titles",
       "message": "숨기기 페이지 제목"
@@ -194,10 +190,6 @@
    "paranoid": {
       "description": "Paranoid (hide everything)",
       "message": "편집적 (모두 숨기기)"
-   },
-   "people": {
-      "description": "People who bought Andrew coffee",
-      "message": "앤드류 커피를 구입하는 사람"
    },
    "pink": {
       "description": "Pink",
@@ -307,10 +299,6 @@
       "description": "new tabs from cloaked pages are cloaked",
       "message": "은폐 페이지에서 새 탭이 은폐"
    },
-   "support": {
-      "description": "Support Andrew!",
-      "message": "지원 앤드류!"
-   },
    "test1": {
       "description": "A test link",
       "message": "링크 테스트"
@@ -342,10 +330,6 @@
    "paranoidhotkey": {
       "description": "Paranoid Hotkey",
       "message": "편집증 핫키"
-   },
-   "translators": {
-      "description": "People who helped translate",
-      "message": "번역 도와 사람"
    },
    "uncloak": {
       "description": "Uncloak",

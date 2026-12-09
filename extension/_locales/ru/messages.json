@@ -135,10 +135,6 @@
       "description": "Green",
       "message": "Зеленый"
    },
-   "help": {
-      "description": "If you can help translate or improve, please contact me",
-      "message": "Если вы захотите улучшить этот перевод, вы можете связаться со мной"
-   },
    "hidetitles": {
       "description": "Hide Page Titles",
       "message": "Скрывать заголовки вкладок"
@@ -194,10 +190,6 @@
    "paranoid": {
       "description": "Paranoid (hide everything)",
       "message": "Раскрасить, сделать недоступными картинки и флеш"
-   },
-   "people": {
-      "description": "People who bought Andrew coffee",
-      "message": "Те, кто угостил Эндрю кофе"
    },
    "pink": {
       "description": "Pink",
@@ -307,10 +299,6 @@
       "description": "new tabs from cloaked pages are cloaked",
       "message": "если включено, то новая вкладка из скрытой страницы откроется также скрытой"
    },
-   "support": {
-      "description": "Support Andrew!",
-      "message": "Поддержите Эндрю!"
-   },
    "test1": {
       "description": "A test link",
       "message": "Тестовая ссылка"
@@ -342,10 +330,6 @@
    "paranoidhotkey": {
       "description": "Paranoid Hotkey",
       "message": "Paranoid Hotkey"
-   },
-   "translators": {
-      "description": "People who helped translate",
-      "message": "Те, кто помог с локализацией"
    },
    "uncloak": {
       "description": "Uncloak",

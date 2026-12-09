@@ -135,10 +135,6 @@
       "description": "Green",
       "message": "الأخضر"
    },
-   "help": {
-      "description": "If you can help translate or improve, please contact me",
-      "message": "الناس الذين ساعدوا في ترجمة"
-   },
    "hidetitles": {
       "description": "Hide Page Titles",
       "message": "إخفاء عناوين الصفحة"
@@ -194,10 +190,6 @@
    "paranoid": {
       "description": "Paranoid (hide everything)",
       "message": "المذعور (إخفاء كل شيء)"
-   },
-   "people": {
-      "description": "People who bought Andrew coffee",
-      "message": "الناس الذين اشتروا أندرو القهوة"
    },
    "pink": {
       "description": "Pink",
@@ -307,10 +299,6 @@
       "description": "new tabs from cloaked pages are cloaked",
       "message": "نحن ترتدي علامات تبويب جديدة من صفحات يرتدي معطفا طويلا"
    },
-   "support": {
-      "description": "Support Andrew!",
-      "message": "دعم أندرو!"
-   },
    "test1": {
       "description": "A test link",
       "message": "وصلة اختبار"
@@ -342,10 +330,6 @@
    "paranoidhotkey": {
       "description": "Paranoid Hotkey",
       "message": "هوتكي بجنون العظمة"
-   },
-   "translators": {
-      "description": "People who helped translate",
-      "message": "إذا كنت تستطيع مساعدة في ترجمة أو تحسين، يرجى الاتصال بي"
    },
    "uncloak": {
       "description": "Uncloak",

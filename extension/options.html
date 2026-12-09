@@ -1,306 +1,744 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
-<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-<title>DP Options</title>
-<link rel="stylesheet" href="css/options.css" type="text/css" />
-<link rel="stylesheet" href="css/colorpicker.css" type="text/css" />
-<link rel="stylesheet" href="css/jquery-ui.min.css"> 
-<link rel="stylesheet" href="css/jquery-ui.theme.min.css"> 
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DP + WaspLine Options</title>
+<link rel="stylesheet" href="css/jquery-ui.min.css">
+<link rel="stylesheet" href="css/jquery-ui.theme.min.css">
+<link rel="stylesheet" href="css/colorpicker.css">
+<link rel="stylesheet" href="css/options.css">
 <script type="text/javascript" src="js/jquery.js"></script>
-<script type="text/javascript" src="js/jquery-ui.min.js"></script> 
+<script type="text/javascript" src="js/jquery-ui.min.js"></script>
 <script type="text/javascript" src="js/colorpicker.js"></script>
-<script type="text/javascript" src="js/keys.min.js"></script> 
+<script type="text/javascript" src="js/keys.min.js"></script>
 <script type="text/javascript" src="js/keypress-2.1.4.min.js"></script>
 </head>
 <body>
-	<span id="title">Decreased Productivity</span> by Andrew Y.<br /><br />
-	<div id="message"></div>
-	<div id="main">
-		<div class="right"><input type="button" class="i18_save" value="Save" /> <input type="button" class="i18_close" value="Close" /><br /><br /></div> 
-		<div id="tabs" class="clear">
-			<ul>
+<div class="app">
+	<header class="app-header">
+		<div class="brand">
+			<div class="brand-mark" aria-hidden="true">W</div>
+			<div class="brand-copy">
+				<h1 id="title">Decreased Productivity + WaspLine</h1>
+				<p>Cloak pages, add reading gradients, and read PDFs your way.</p>
+			</div>
+		</div>
+		<div class="header-actions">
+			<span class="version-pill" id="versionPill"></span>
+			<button type="button" class="btn ghost i18_close">Close</button>
+			<button type="button" class="btn primary i18_save">Save</button>
+		</div>
+	</header>
+
+	<div id="message" role="status" aria-live="polite"></div>
+
+	<main id="main">
+		<div id="tabs">
+			<ul class="tabbar">
 				<li><a href="#general">General</a></li>
 				<li><a href="#cloak">Cloak</a></li>
 				<li><a href="#lists">Lists</a></li>
 				<li><a href="#advanced">Custom CSS</a></li>
 				<li><a href="#waspline">WaspLine</a></li>
-				<li><a href="#importexport">Import/Export Settings</a></li>
+				<li><a href="#shortcuts">Shortcuts</a></li>
+				<li><a href="#importexport">Import / Export</a></li>
 			</ul>
-			<div id="general">
-				<table cellspacing="5" cellpadding="0" border="0">
-				<tr>
-				<td>
-					<table border="0" cellspacing="0" cellpadding="0">
-						<tr class="first"><td><label for="enable" class="i18_enable">Enable</label></td><td><input type="checkbox" id="enable" /> <i>(<span class="i18_default">Default</span>: <span class="i18_enabled">enabled</span>)</i></td></tr>
-						<tr><td><label for="global" class="i18_globalmode">Global Mode</label></td><td><input type="checkbox" id="global" title="Note: if you modify this setting, you must refresh all open tabs again. Any changes in the below options will not take effect until you do so." /> <i>(<span class="i18_default">Default</span>: <span class="i18_disabled">disabled</span>; <span class="i18_globalmode2">tab-specific if unticked</span>)</i><div id="newPagesRow"><select id="newPages">
-							<option value="Cloak" class="i18_cloak">Cloak</option>
-							<option value="Uncloak" class="i18_uncloak">Uncloak</option>
-						</select> <span class="i18_globalmode3">new tabs by default</span> <i>(<span class="i18_default">Default</span>: <span class="i18_uncloak"></span>)</i></div></td></tr>
-						<tr><td><label for="enableToggle" class="i18_toggle">Enable Key Toggling</label></td><td><input type="checkbox" id="enableToggle" /> <i>(<span class="i18_default">Default</span>: <span class="i18_enabled">enabled</span>; <span class="i18_toggle2">press the set hotkey to toggle</span>)</i></td></tr>
-						<tr class="hide" id="hotkeyrow"><td><label for="hotkey" class="i18_toggle_hotkey">Hotkey Combination</label></td><td><input type="text" id="hotkey" readonly /> <input id="hotkeyrecord" type="button" value="Record" class="i18_hotkey_record" /><br /><i>(<span class="i18_default">Default</span>: Ctrl Shift K; Meta = Ctrl/Cmd)</i></td></tr>
-						<tr class="hide" id="paranoidhotkeyrow"><td><label for="paranoidhotkey" class="i18_toggle_paranoidhotkey">Paranoid Hotkey</label></td><td><input type="text" id="paranoidhotkey" readonly /> <input id="paranoidhotkeyrecord" type="button" value="Record" class="i18_hotkey_record" /><br /><i>(<span class="i18_default">Default</span>: Alt P)</i></td></tr>
-						<tr><td><label for="enableStickiness" class="i18_stickiness">Enable Stickiness</label></td><td><input type="checkbox" id="enableStickiness" /> <i>(<span class="i18_default">Default</span>: <span class="i18_disabled">disabled</span>; <span class="i18_stickiness2">new tabs from cloaked pages are cloaked</span>)</i></td></tr>
-						<tr><td><label for="showContext" class="i18_showcontext">Show Context Menu</label></td><td><input type="checkbox" id="showContext" /> <i>(<span class="i18_default">Default</span>: <span class="i18_enabled">enabled</span>; <span class="i18_showcontext2">show right-click item for links/images</span>)</i></td></tr>
-						<tr><td><label for="showIcon" class="i18_showicon">Show DP Icon</label></td><td><input type="checkbox" id="showIcon" /> <i>(<span class="i18_default">Default</span>: <span class="i18_enabled">enabled</span>; <span class="i18_showicon2">show icon in address bar</span>)</i></td></tr>
-						<tr class="discreeticonrow hide"><td><label for="iconType" class="i18_showicon_type">Icon</label></td><td><select id="iconType">
-							<option value="coffee">Coffee Cup</option>
-							<option value="coffee-grey">Coffee Cup (grey)</option>
-							<option value="add-item">Add Item</option>
-							<option value="addressbook">Address Book</option>
-							<option value="agent">Agent</option>
-							<option value="apple">Apple</option>
-							<option value="arrow-round">Arrow</option>
-							<option value="badge">Badge</option>
-							<option value="bar-chart">Bar Chart</option>
-							<option value="battery">Battery</option>
-							<option value="bin">Bin</option>
-							<option value="bird">Bird</option>
-							<option value="boat">Boat</option>
-							<option value="bookmark">Bookmark</option>
-							<option value="briefcase">Briefcase</option>
-							<option value="calculator">Calculator</option>
-							<option value="calendar">Calendar</option>
-							<option value="cassette">Cassette</option>
-							<option value="chain">Chain</option>
-							<option value="chat-filled">Chat (filled)</option>
-							<option value="chat-outline">Chat (outline)</option>
-							<option value="cloud-filled">Cloud (filled)</option>
-							<option value="cloud-outline">Cloud (outline)</option>
-							<option value="computer">Computer</option>
-							<option value="configuration">Configuration</option>
-							<option value="connected">Connected</option>
-							<option value="connections">Connections</option>
-							<option value="container">Container</option>
-							<option value="copy-item">Copy Item</option>
-							<option value="database">Database</option>
-							<option value="delete-item">Delete Item</option>
-							<option value="disc">Disc</option>
-							<option value="dollar">Dollar</option>
-							<option value="download">Download</option>
-							<option value="edit">Edit</option>
-							<option value="email">Email</option>
-							<option value="fan">Fan</option>
-							<option value="fancy-globe">Fancy Globe</option>
-							<option value="female-user">Female User</option>
-							<option value="fire">Fire</option>
-							<option value="first-aid">First Aid</option>
-							<option value="flag">Flag</option>
-							<option value="flower">Flower</option>
-							<option value="full-screen">Full Screen</option>
-							<option value="gears">Gears</option>
-							<option value="glasses">Glasses</option>
-							<option value="globe">Globe</option>
-							<option value="happy-face">Happy Face</option>
-							<option value="headphone">Headphone</option>
-							<option value="heart">Heart</option>
-							<option value="home">Home</option>
-							<option value="id">ID</option>
-							<option value="ipod">iPod</option>
-							<option value="lab">Lab</option>
-							<option value="lamp">Lamp</option>
-							<option value="leaves">Leaves</option>
-							<option value="lightning">Lightning</option>
-							<option value="line-globe">Line Globe</option>
-							<option value="line-graph">Line Graph</option>
-							<option value="lock">Lock</option>
-							<option value="lookup">Lookup</option>
-							<option value="male-user">Male User</option>
-							<option value="microphone">Microphone</option>
-							<option value="mobile">Mobile</option>
-							<option value="mouse">Mouse</option>
-							<option value="multi-user">Multi User</option>
-							<option value="music-note">Music Note</option>
-							<option value="network-pc">Network PC</option>
-							<option value="network">Network</option>
-							<option value="next-item">Next Item</option>
-							<option value="phone">Phone</option>
-							<option value="pie-chart">Pie Chart</option>
-							<option value="pin">Pin</option>
-							<option value="plane">Plane</option>
-							<option value="power">Power</option>
-							<option value="print">Print</option>
-							<option value="processing">Processing</option>
-							<option value="push-pin">Push Pin</option>
-							<option value="reload">Reload</option>
-							<option value="rss">RSS</option>
-							<option value="satellite">Satellite</option>
-							<option value="save">Save</option>
-							<option value="scale">Scale</option>
-							<option value="scissors">Scissors</option>
-							<option value="screen">Screen</option>
-							<option value="search">Search</option>
-							<option value="shield">Shield</option>
-							<option value="star">Star</option>
-							<option value="tablet">Tablet</option>
-							<option value="tag">Tag</option>
-							<option value="tap">Tap</option>
-							<option value="tree">Tree</option>
-							<option value="umbrella">Umbrella</option>
-							<option value="unlock">Unlock</option>
-							<option value="usb">USB</option>
-							<option value="van">Van</option>
-							<option value="wifi">WiFi</option>
-							<option value="world">World</option>
-						</select> <i>(<span class="i18_default">Default</span>: Coffee Cup; <span class="i18_showicon_type2">icon to show in address bar</span>)</i><br /><br /><img src="img/addressicon/coffee.png" id="sampleicon" /></td></tr>
-						<tr class="discreeticonrow hide"><td><label for="iconTitle" class="i18_showicon_title">Icon Title</label></td><td><input type="text" id="iconTitle" /> <i>(<span class="i18_default">Default</span>: Decreased Productivity)</i></td></tr>
-						<tr><td><label for="showUpdateNotifications" class="i18_showupdate">Show Update Popup</label></td><td><input type="checkbox" id="showUpdateNotifications" /> <i>(<span class="i18_default">Default</span>: <span class="i18_enabled">enabled</span>; <span class="i18_showupdate2">show popup page when DP is updated</span>)</i></td></tr>
-					</table>
-				</td>
-				</tr>
-				</table>
+
+			<div id="general" class="tab-panel">
+				<section class="card">
+					<div class="card-head">
+						<h2>Behavior</h2>
+						<p>Core cloak behavior and how new tabs are handled.</p>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="enable" class="i18_enable">Enable</label>
+							<p class="hint"><span class="i18_default">Default</span>: <span class="i18_enabled">enabled</span></p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="enable" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="global" class="i18_globalmode">Global Mode</label>
+							<p class="hint"><span class="i18_globalmode2">Tab-specific if unticked</span>. Refresh open tabs after changing this.</p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="global" class="toggle"></div>
+					</div>
+
+					<div class="field sub-field" id="newPagesRow">
+						<div class="field-copy">
+							<label for="newPages">New tabs</label>
+							<p class="hint"><span class="i18_globalmode3">New tabs by default</span></p>
+						</div>
+						<div class="field-input">
+							<select id="newPages">
+								<option value="Cloak" class="i18_cloak">Cloak</option>
+								<option value="Uncloak" class="i18_uncloak">Uncloak</option>
+							</select>
+						</div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="enableToggle" class="i18_toggle">Enable Keyboard Shortcuts</label>
+							<p class="hint"><span class="i18_toggle2">Use the browser shortcuts configured in the Shortcuts tab</span></p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="enableToggle" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="enableStickiness" class="i18_stickiness">Enable Stickiness</label>
+							<p class="hint"><span class="i18_stickiness2">New tabs opened from cloaked pages are cloaked too</span></p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="enableStickiness" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="showContext" class="i18_showcontext">Show Context Menu</label>
+							<p class="hint"><span class="i18_showcontext2">Right-click items for links and images</span></p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="showContext" class="toggle"></div>
+					</div>
+				</section>
+
+				<section class="card">
+					<div class="card-head">
+						<h2>Toolbar</h2>
+						<p>Choose whether the toolbar button appears and what it looks like.</p>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="showIcon" class="i18_showicon">Show Toolbar Icon</label>
+							<p class="hint"><span class="i18_showicon2">Show the extension button in the address bar</span></p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="showIcon" class="toggle"></div>
+					</div>
+
+					<div class="field discreeticonrow">
+						<div class="field-copy">
+							<label for="iconType" class="i18_showicon_type">Icon</label>
+							<p class="hint"><span class="i18_showicon_type2">Icon shown in the address bar</span></p>
+						</div>
+						<div class="field-input icon-picker">
+							<select id="iconType">
+								<option value="coffee">Coffee Cup</option>
+								<option value="coffee-grey">Coffee Cup (grey)</option>
+								<option value="add-item">Add Item</option>
+								<option value="addressbook">Address Book</option>
+								<option value="agent">Agent</option>
+								<option value="apple">Apple</option>
+								<option value="arrow-round">Arrow</option>
+								<option value="badge">Badge</option>
+								<option value="bar-chart">Bar Chart</option>
+								<option value="battery">Battery</option>
+								<option value="bin">Bin</option>
+								<option value="bird">Bird</option>
+								<option value="boat">Boat</option>
+								<option value="bookmark">Bookmark</option>
+								<option value="briefcase">Briefcase</option>
+								<option value="calculator">Calculator</option>
+								<option value="calendar">Calendar</option>
+								<option value="cassette">Cassette</option>
+								<option value="chain">Chain</option>
+								<option value="chat-filled">Chat (filled)</option>
+								<option value="chat-outline">Chat (outline)</option>
+								<option value="cloud-filled">Cloud (filled)</option>
+								<option value="cloud-outline">Cloud (outline)</option>
+								<option value="computer">Computer</option>
+								<option value="configuration">Configuration</option>
+								<option value="connected">Connected</option>
+								<option value="connections">Connections</option>
+								<option value="container">Container</option>
+								<option value="copy-item">Copy Item</option>
+								<option value="database">Database</option>
+								<option value="delete-item">Delete Item</option>
+								<option value="disc">Disc</option>
+								<option value="dollar">Dollar</option>
+								<option value="download">Download</option>
+								<option value="edit">Edit</option>
+								<option value="email">Email</option>
+								<option value="fan">Fan</option>
+								<option value="fancy-globe">Fancy Globe</option>
+								<option value="female-user">Female User</option>
+								<option value="fire">Fire</option>
+								<option value="first-aid">First Aid</option>
+								<option value="flag">Flag</option>
+								<option value="flower">Flower</option>
+								<option value="full-screen">Full Screen</option>
+								<option value="gears">Gears</option>
+								<option value="glasses">Glasses</option>
+								<option value="globe">Globe</option>
+								<option value="happy-face">Happy Face</option>
+								<option value="headphone">Headphone</option>
+								<option value="heart">Heart</option>
+								<option value="home">Home</option>
+								<option value="id">ID</option>
+								<option value="ipod">iPod</option>
+								<option value="lab">Lab</option>
+								<option value="lamp">Lamp</option>
+								<option value="leaves">Leaves</option>
+								<option value="lightning">Lightning</option>
+								<option value="line-globe">Line Globe</option>
+								<option value="line-graph">Line Graph</option>
+								<option value="lock">Lock</option>
+								<option value="lookup">Lookup</option>
+								<option value="male-user">Male User</option>
+								<option value="microphone">Microphone</option>
+								<option value="mobile">Mobile</option>
+								<option value="mouse">Mouse</option>
+								<option value="multi-user">Multi User</option>
+								<option value="music-note">Music Note</option>
+								<option value="network-pc">Network PC</option>
+								<option value="network">Network</option>
+								<option value="next-item">Next Item</option>
+								<option value="phone">Phone</option>
+								<option value="pie-chart">Pie Chart</option>
+								<option value="pin">Pin</option>
+								<option value="plane">Plane</option>
+								<option value="power">Power</option>
+								<option value="print">Print</option>
+								<option value="processing">Processing</option>
+								<option value="push-pin">Push Pin</option>
+								<option value="reload">Reload</option>
+								<option value="rss">RSS</option>
+								<option value="satellite">Satellite</option>
+								<option value="save">Save</option>
+								<option value="scale">Scale</option>
+								<option value="scissors">Scissors</option>
+								<option value="screen">Screen</option>
+								<option value="search">Search</option>
+								<option value="shield">Shield</option>
+								<option value="star">Star</option>
+								<option value="tablet">Tablet</option>
+								<option value="tag">Tag</option>
+								<option value="tap">Tap</option>
+								<option value="tree">Tree</option>
+								<option value="umbrella">Umbrella</option>
+								<option value="unlock">Unlock</option>
+								<option value="usb">USB</option>
+								<option value="van">Van</option>
+								<option value="wifi">WiFi</option>
+								<option value="world">World</option>
+							</select>
+							<img src="img/addressicon/coffee.png" id="sampleicon" alt="">
+						</div>
+					</div>
+
+					<div class="field discreeticonrow">
+						<div class="field-copy">
+							<label for="iconTitle" class="i18_showicon_title">Icon Title</label>
+							<p class="hint"><span class="i18_default">Default</span>: Decreased Productivity</p>
+						</div>
+						<div class="field-input"><input type="text" id="iconTitle"></div>
+					</div>
+				</section>
 			</div>
-			<div id="cloak">
-				<table cellspacing="5" cellpadding="0" border="0">
-				<tr>
-				<td>
-					<table border="0" cellspacing="0" cellpadding="0">
-						<tr class="first"><td><label for="sfwmode" class="i18_level">Level</label></td><td><select id="sfwmode">
-							<option value="Paranoid" class="i18_paranoid">Paranoid (hide everything)</option>
-							<option value="SFW" class="i18_sfw0">SFW0 (cloak images/Flash)</option>
-							<option value="SFW1" class="i18_sfw1">SFW1 (cloak images/hide Flash)</option>
-							<option value="SFW2" class="i18_sfw2">SFW2 (cloak images only)</option>
-							<option value="NSFW" class="i18_nsfw">NSFW (show images/Flash, but change colors)</option>
-						</select> <i>(<span class="i18_default">Default</span>: SFW0)</i></td></tr>
-						<tr id="opacityrow" class="hide"><td><label for="opacity" class="i18_opacity">Image Opacity</label>:<br /><img src="img/icon32.png" class="sampleimage" /></td><td>
-							<div id="o1"></div>
-							<input type="text" id="opacity1" size="1" /> <span class="i18_unhovered">Unhovered</span> <i>(<span class="i18_default">Default</span>: 0.05 <span class="i18_opacity2">set how transparent images should be</span>)</i>
-							<br />
-							<br />
-							<div id="o2"></div>
-							<input type="text" id="opacity2" size="1" /> <span class="i18_hovered">Hovered</span> <i>(<span class="i18_default">Default</span>: 0.5; <span class="i18_opacity2">set how transparent images should be</span>)</i>
-							<div id="collapseimageblock" class="hide"><br /><input type="checkbox" id="collapseimage" /><label for="collapseimage" class="i18_collapseimage">&nbsp;Remove whitespace taken up by hidden element(s)</label></div></td></tr>
-						<tr><td><label for="disableFavicons" class="i18_favicons">Hide Page Favicons</label></td><td><input type="checkbox" id="disableFavicons" /> <i>(<span class="i18_default">Default</span>: <span class="i18_disabled">disabled</span>)</i></td></tr>
-						<tr><td><label for="hidePageTitles" class="i18_hidetitles">Hide Page Titles</label></td><td><input type="checkbox" id="hidePageTitles" /> <i>(<span class="i18_default">Default</span>: <span class="i18_disabled">disabled</span>)</i><div id="pageTitle"><input type="text" id="pageTitleText" /> <i>(<span class="i18_default">Default</span>: Google Chrome)</i></div></td></tr>
-						<tr><td><label for="maxwidth" class="i18_showimages">Show Images Within</label></td><td><input type="text" id="maxwidth" style="width: 30px;" /><i>w x</i> <input type="text" id="maxheight" style="width: 30px;" /><i>h (<span class="i18_showimages2">always show images that are within this size (disable: set to 0 x 0)</span>)</i></td></tr>
-						<tr><td><label for="showUnderline" class="i18_showunderline">Underline Links</label></td><td><input type="checkbox" id="showUnderline" /> <i>(<span class="i18_default">Default</span>: <span class="i18_enabled">enabled</span>)</i></td></tr>
-						<tr><td><label for="removeBold" class="i18_removebold">Unbold Text</label></td><td><input type="checkbox" id="removeBold" /> <i>(<span class="i18_default">Default</span>: <span class="i18_disabled">disabled</span>)</i></td></tr>
-						<tr><td><label for="font" class="i18_font">Font</label></td><td><select id="font">
-							<option value="Arial">Arial</option>
-							<option value="Helvetica">Helvetica</option>
-							<option value="Calibri">Calibri</option>
-							<option value="Serif">Serif</option>
-							<option value="Monospace">Monospace</option>
-							<option value="-Custom-">-Custom-</option>
-							<option value="-Unchanged-">-Unchanged-</option>
-						</select> <i>(<span class="i18_default">Default</span>: Arial)</i></td></tr>
-						<tr id="customfontrow" class="hide"><td><label for="customfont" class="i18_customfont">Custom Font</label></td><td><input id="customfont" value="" /></td></tr>
-						<tr><td><label for="fontsize" class="i18_fontsize">Font Size</label></td><td><input type="number" id="fontsize" style="width: 40px" />px <i>(<span class="i18_default">Default</span>: 12px)</i></td></tr>
-						<tr><td><label for="s_preset"><span class="i18_color">Color</span> - <span class="i18_colorpresets">Presets</span></label></td><td><select id="s_preset">
-							<option value="" class="i18_colorpresetselect">-- Select a Preset --</option>
-							<option value="White - Blue" class="i18_c1">White - Blue</option>
-							<option value="White - Green" class="i18_c10">White - Green</option>
-							<option value="White - Gray" class="i18_c2">White - Gray</option>
-							<option value="Gray - Blue" class="i18_c3">Gray - Blue</option>
-							<option value="Light Red - Pale Blue" class="i18_c4">Light Red - Pale Blue</option>
-							<option value="Dark Brown - Off-White" class="i18_c5">Dark Brown - Off-White</option>
-							<option value="Black - Blue" class="i18_c6">Black - Blue</option>
-							<option value="Black - Green" class="i18_c7">Black - Green</option>
-							<option value="Black - Red" class="i18_c8">Black - Red</option>
-							<option value="Black - Pink" class="i18_c9">Black - Pink</option>
-						</select></td></tr>
-						<tr><td><label for="s_bg"><span class="i18_color">Color</span> - <span class="i18_colorbackground">Background</span></label></td><td><input class="mousetrap" id="s_bg" maxlength="6" value="" /></td></tr>
-						<tr><td><label for="s_text"><span class="i18_color">Color</span> - <span class="i18_colortext">Text</span></label></td><td><input class="mousetrap" id="s_text" maxlength="6" value="" /></td></tr>
-						<tr><td><label for="s_link"><span class="i18_color">Color</span> - <span class="i18_colorlink">Link</span></label></td><td><input class="mousetrap" id="s_link" maxlength="6" value="" /></td></tr>
-						<tr><td><label for="s_table"><span class="i18_color">Color</span> - <span class="i18_colortable">Table Borders</span></label></td><td><input class="mousetrap" id="s_table" maxlength="6" value="" /></td></tr>
-						<tr><td><span class="i18_demo">Demo</span></td><td><div id="test">
-							<img src="img/option/demo/favicon.png" id="demo_favicon" /><div id="demo_title"></div>
-							<div id="demo_content">
-								<h1>Page Title</h1>
-								<img src="img/icon32.png" class="sampleimage" />
-								<br /><br />
-								<table style="border: 1px solid;"><tr><td id="t_table"><span class="i18_test1">A test link</span>: <a href="javascript:;" id="t_link"><span class="i18_test2">Link</span></a></td></tr></table>
+
+			<div id="cloak" class="tab-panel">
+				<section class="card">
+					<div class="card-head">
+						<h2>Cloak level</h2>
+						<p>How much page content stays visible when a tab is cloaked.</p>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="sfwmode" class="i18_level">Level</label>
+							<p class="hint"><span class="i18_default">Default</span>: SFW0</p>
+						</div>
+						<div class="field-input">
+							<select id="sfwmode">
+								<option value="Paranoid" class="i18_paranoid">Paranoid (hide everything)</option>
+								<option value="SFW" class="i18_sfw0">SFW0 (cloak images/Flash)</option>
+								<option value="SFW1" class="i18_sfw1">SFW1 (cloak images/hide Flash)</option>
+								<option value="SFW2" class="i18_sfw2">SFW2 (cloak images only)</option>
+								<option value="NSFW" class="i18_nsfw">NSFW (show images/Flash, but change colors)</option>
+							</select>
+						</div>
+					</div>
+
+					<div class="field" id="opacityrow">
+						<div class="field-copy">
+							<label class="i18_opacity">Image Opacity</label>
+							<p class="hint"><span class="i18_opacity2">How transparent hidden images become</span></p>
+						</div>
+						<div class="field-input slider-stack">
+							<div class="slider-line">
+								<span class="i18_unhovered">Unhovered</span>
+								<div id="o1"></div>
+								<input type="text" id="opacity1" size="2" inputmode="decimal">
 							</div>
-						</div></td></tr>
-						<tr><td colspan="2" align="right"><input type="button" value="Save Colours" class="i18_savecolours" /> <input type="button" value="Revert Colours" class="i18_revertcolours" /></td></tr>
-					</table>
-				</td>
-				</tr>
-				</table>
+							<div class="slider-line">
+								<span class="i18_hovered">Hovered</span>
+								<div id="o2"></div>
+								<input type="text" id="opacity2" size="2" inputmode="decimal">
+							</div>
+							<div id="collapseimageblock">
+								<label class="inline-check"><input type="checkbox" id="collapseimage"> <span class="i18_collapseimage">Remove whitespace taken up by hidden elements</span></label>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				<section class="card">
+					<div class="card-head">
+						<h2>Page chrome</h2>
+						<p>Favicons, titles, links, and text treatment.</p>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="disableFavicons" class="i18_favicons">Hide Page Favicons</label>
+							<p class="hint"><span class="i18_default">Default</span>: <span class="i18_disabled">disabled</span></p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="disableFavicons" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="hidePageTitles" class="i18_hidetitles">Hide Page Titles</label>
+							<p class="hint"><span class="i18_default">Default</span>: <span class="i18_disabled">disabled</span></p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="hidePageTitles" class="toggle"></div>
+					</div>
+
+					<div class="field sub-field" id="pageTitle">
+						<div class="field-copy">
+							<label for="pageTitleText">Fake title</label>
+							<p class="hint">Shown instead of the real page title</p>
+						</div>
+						<div class="field-input"><input type="text" id="pageTitleText"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="maxwidth" class="i18_showimages">Show Images Within</label>
+							<p class="hint"><span class="i18_showimages2">Always show images smaller than this. Set 0 × 0 to disable.</span></p>
+						</div>
+						<div class="field-input size-pair">
+							<input type="text" id="maxwidth" size="3" inputmode="numeric"> ×
+							<input type="text" id="maxheight" size="3" inputmode="numeric"> px
+						</div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="showUnderline" class="i18_showunderline">Underline Links</label>
+							<p class="hint"><span class="i18_default">Default</span>: <span class="i18_enabled">enabled</span></p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="showUnderline" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="removeBold" class="i18_removebold">Unbold Text</label>
+							<p class="hint"><span class="i18_default">Default</span>: <span class="i18_disabled">disabled</span></p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="removeBold" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="font" class="i18_font">Font</label>
+							<p class="hint"><span class="i18_default">Default</span>: Arial</p>
+						</div>
+						<div class="field-input">
+							<select id="font">
+								<option value="Arial">Arial</option>
+								<option value="Helvetica">Helvetica</option>
+								<option value="Calibri">Calibri</option>
+								<option value="Serif">Serif</option>
+								<option value="Monospace">Monospace</option>
+								<option value="-Custom-">-Custom-</option>
+								<option value="-Unchanged-">-Unchanged-</option>
+							</select>
+						</div>
+					</div>
+
+					<div class="field sub-field" id="customfontrow">
+						<div class="field-copy">
+							<label for="customfont" class="i18_customfont">Custom Font</label>
+						</div>
+						<div class="field-input"><input type="text" id="customfont" placeholder="Font name"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="fontsize" class="i18_fontsize">Font Size</label>
+							<p class="hint"><span class="i18_default">Default</span>: 12px</p>
+						</div>
+						<div class="field-input size-pair"><input type="number" id="fontsize" min="1" max="72"> px</div>
+					</div>
+				</section>
+
+				<section class="card">
+					<div class="card-head">
+						<h2>Colours</h2>
+						<p>Cloaked background, text, links, and table borders.</p>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="s_preset"><span class="i18_color">Color</span> presets</label>
+							<p class="hint">Quick starting points, then fine-tune below.</p>
+						</div>
+						<div class="field-input">
+							<select id="s_preset">
+								<option value="" class="i18_colorpresetselect">-- Select a Preset --</option>
+								<option value="White - Blue" class="i18_c1">White - Blue</option>
+								<option value="White - Green" class="i18_c10">White - Green</option>
+								<option value="White - Gray" class="i18_c2">White - Gray</option>
+								<option value="Gray - Blue" class="i18_c3">Gray - Blue</option>
+								<option value="Light Red - Pale Blue" class="i18_c4">Light Red - Pale Blue</option>
+								<option value="Dark Brown - Off-White" class="i18_c5">Dark Brown - Off-White</option>
+								<option value="Black - Blue" class="i18_c6">Black - Blue</option>
+								<option value="Black - Green" class="i18_c7">Black - Green</option>
+								<option value="Black - Red" class="i18_c8">Black - Red</option>
+								<option value="Black - Pink" class="i18_c9">Black - Pink</option>
+							</select>
+						</div>
+					</div>
+
+					<div class="color-grid">
+						<label for="s_bg"><span class="i18_colorbackground">Background</span><input class="mousetrap" id="s_bg" maxlength="6" value=""></label>
+						<label for="s_text"><span class="i18_colortext">Text</span><input class="mousetrap" id="s_text" maxlength="6" value=""></label>
+						<label for="s_link"><span class="i18_colorlink">Link</span><input class="mousetrap" id="s_link" maxlength="6" value=""></label>
+						<label for="s_table"><span class="i18_colortable">Table Borders</span><input class="mousetrap" id="s_table" maxlength="6" value=""></label>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<span class="i18_demo">Preview</span>
+							<p class="hint">A quick look at the cloaked colours.</p>
+						</div>
+						<div class="field-input">
+							<div id="test">
+								<img src="img/option/demo/favicon.png" id="demo_favicon" alt="">
+								<div id="demo_title"></div>
+								<div id="demo_content">
+									<h1>Page Title</h1>
+									<img src="img/icon32.png" class="sampleimage" alt="">
+									<table><tr><td id="t_table"><span class="i18_test1">A test link</span>: <a href="javascript:;" id="t_link"><span class="i18_test2">Link</span></a></td></tr></table>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<div class="card-actions">
+						<button type="button" class="btn primary i18_savecolours">Save Colours</button>
+						<button type="button" class="btn ghost i18_revertcolours">Revert Colours</button>
+					</div>
+				</section>
 			</div>
-			<div id="lists">
-				<table cellspacing="5" cellpadding="0" border="0">
-				<tr>
-				<td colspan="2">
-					<table border="0" cellspacing="0" cellpadding="0">
-						<tr class="first"><td colspan="2"><label for="url" class="i18_domain">Domain</label>: <input id="url" value="" class="mousetrap" /> <input type="button" value="+ Whitelist" class="i18_addwhitelist" /><input type="button" value="+ Blacklist" class="i18_addblacklist" /><ul>
-							<li><small>Domain Matching: <strong>domain.com</strong> matches domain.com and www.domain.com</small></li>
-							<li><small>Wildcard Matching: <strong>*.domain.com</strong> matches anything.domain.com (but <u>not</u> domain.com (no subdomain))</small></li>
-							<li><small>Single Character Matching: <strong>?.abc.com</strong> matches a.abc.com, b.abc.com, 2.abc.com, etc.</small></li>
-							<li><small><strong>Note:</strong> the * and ? can be placed anywhere and/or combined (e.g. ab?.com, cat*.c?)</small></li>
-						</ul><span id="listMsg"></span></td></tr>
-						<tr><td><strong class="i18_whitelist">Whitelist</strong> (<a href="javascript:;" class="i18_clear">clear</a>)<div class="list" id="whitelist"></div></td><td><strong class="i18_blacklist">Blacklist</strong> (<a href="javascript:;" class="i18_clear">clear</a>)<div class="list" id="blacklist"></div></td></tr>
-					</table>
-				</td>
-				</tr>
-				</table>
+
+			<div id="lists" class="tab-panel">
+				<section class="card">
+					<div class="card-head">
+						<h2>Domain lists</h2>
+						<p>Whitelisted domains are never cloaked. Blacklisted domains are always cloaked.</p>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="url" class="i18_domain">Domain</label>
+							<p class="hint"><strong>domain.com</strong> matches the domain and www. <strong>*.domain.com</strong> matches subdomains only. <strong>?</strong> matches one character.</p>
+						</div>
+						<div class="field-input list-add">
+							<input id="url" class="mousetrap" placeholder="example.com">
+							<button type="button" class="btn primary i18_addwhitelist">+ Whitelist</button>
+							<button type="button" class="btn ghost i18_addblacklist">+ Blacklist</button>
+						</div>
+					</div>
+					<span id="listMsg"></span>
+
+					<div class="list-grid">
+						<div class="list-box">
+							<div class="list-head"><strong class="i18_whitelist">Whitelist</strong> <a href="javascript:;" class="i18_clear">clear</a></div>
+							<div class="list" id="whitelist"></div>
+						</div>
+						<div class="list-box">
+							<div class="list-head"><strong class="i18_blacklist">Blacklist</strong> <a href="javascript:;" class="i18_clear">clear</a></div>
+							<div class="list" id="blacklist"></div>
+						</div>
+					</div>
+				</section>
 			</div>
-			<div id="advanced">
-				<p><span id="customcssdesc"></span>:</p>
-				<p><textarea id="customcss"></textarea></p>
+
+			<div id="advanced" class="tab-panel">
+				<section class="card">
+					<div class="card-head">
+						<h2>Custom CSS</h2>
+						<p id="customcssdesc"></p>
+					</div>
+					<textarea id="customcss" spellcheck="false" placeholder="/* Extra CSS applied while cloaked */"></textarea>
+				</section>
 			</div>
-			<div id="waspline">
-				<table cellspacing="5" cellpadding="0" border="0">
-				<tr>
-				<td>
-					<table border="0" cellspacing="0" cellpadding="0">
-						<tr class="first"><td><label for="wpEnable">Enable WaspLine</label></td><td><input type="checkbox" id="wpEnable" /> <i>(Default: enabled; apply color gradients to readable text)</i></td></tr>
-						<tr><td><label for="wpFollowCloak">Apply With Cloak</label></td><td><input type="checkbox" id="wpFollowCloak" /> <i>(Default: enabled; the cloak hotkey toggles both DP and WaspLine)</i></td></tr>
-						<tr id="wp_hotkeyrow"><td><label for="wpHotkey">WaspLine Hotkey</label></td><td><input type="text" id="wpHotkey" readonly /> <input id="wpHotkeyrecord" type="button" value="Record" /> <i>(Default: Ctrl Shift L; toggles WaspLine alone)</i></td></tr>
-						<tr><td><label for="wpMode">Rendering Mode</label></td><td><select id="wpMode">
-							<option value="full">Full (line-aware)</option>
-							<option value="fast">Fast (CSS gradient)</option>
-						</select> <i>(Default: Full; use Fast on heavy or dynamic pages)</i></td></tr>
-						<tr><td><label for="wpGradientSize">Gradient Length</label></td><td><input type="range" id="wpGradientSize" min="1" max="100" value="50" /> <span id="wpGradientSizeValue">50</span>% <i>(Default: 50)</i></td></tr>
-						<tr><td><label for="wpColor1">Gradient Colors</label></td><td><input type="color" id="wpColor1" value="#0000FF" /> <label for="wpColor2">to</label> <input type="color" id="wpColor2" value="#FF0000" /></td></tr>
-						<tr><td><label for="wpTextColor">Text Color</label></td><td><input type="color" id="wpTextColor" value="#000000" /> <i>(fade-out color)</i></td></tr>
-						<tr><td><label for="wpUseDpText">Use DP Text Color</label></td><td><input type="checkbox" id="wpUseDpText" /> <i>(Default: enabled; use the cloak text color for the fade-out end of each line)</i></td></tr>
-						<tr><td><label for="wpAutoContrast">Auto Contrast</label></td><td><input type="checkbox" id="wpAutoContrast" /> <i>(Default: enabled; lighten gradients on dark cloaks)</i></td></tr>
-						<tr><td><label for="wpIncludeHeadings">Include Headings</label></td><td><input type="checkbox" id="wpIncludeHeadings" /> <i>(Default: disabled)</i></td></tr>
-						<tr><td>Preview</td><td><div id="wp-preview">WaspLine makes long text easier to follow by guiding the eye from one line to the next. The gradient starts at the beginning of the line and fades into your normal text color.</div></td></tr>
-					</table>
-				</td>
-				</tr>
-				</table>
-				<hr />
-				<table cellspacing="5" cellpadding="0" border="0">
-				<tr>
-				<td>
-					<table border="0" cellspacing="0" cellpadding="0">
-						<tr class="first"><td><label for="pdfAutoOpen">Open PDFs Automatically</label></td><td><input type="checkbox" id="pdfAutoOpen" /> <i>(Default: enabled; .pdf links open in the WaspLine reader)</i></td></tr>
-						<tr><td><label for="pdfDefaultView">Default PDF View</label></td><td><select id="pdfDefaultView">
-							<option value="layout">Page layout</option>
-							<option value="text">Clean text</option>
-						</select></td></tr>
-						<tr><td><label for="pdfDark">Dark PDF Pages</label></td><td><input type="checkbox" id="pdfDark" /> <i>(invert the page canvas in the reader)</i></td></tr>
-						<tr><td><label for="pdfSkipAttachments">Skip Attachments</label></td><td><input type="checkbox" id="pdfSkipAttachments" /> <i>(don't intercept PDF downloads)</i></td></tr>
-						<tr><td><label for="pdfExceptions">PDF Exceptions</label></td><td><textarea id="pdfExceptions" placeholder="example.com&#10;intranet.local"></textarea> <i>(one domain per line; these PDFs keep using the browser viewer)</i></td></tr>
-						<tr><td></td><td><input type="button" id="openPdfReader" value="Open PDF reader / local file" /></td></tr>
-					</table>
-				</td>
-				</tr>
-				</table>
+
+			<div id="waspline" class="tab-panel">
+				<section class="card">
+					<div class="card-head">
+						<h2>Reading gradient</h2>
+						<p>Guide the eye with a colour gradient that fades into your normal text colour.</p>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="wpEnable">Enable WaspLine</label>
+							<p class="hint">Apply colour gradients to readable text.</p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="wpEnable" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="wpFollowCloak">Apply With Cloak</label>
+							<p class="hint">The cloak shortcut toggles both the cloak and WaspLine.</p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="wpFollowCloak" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="wpMode">Rendering Mode</label>
+							<p class="hint">Use Fast on heavy or highly dynamic pages.</p>
+						</div>
+						<div class="field-input">
+							<select id="wpMode">
+								<option value="full">Full (line-aware)</option>
+								<option value="fast">Fast (CSS gradient)</option>
+							</select>
+						</div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="wpGradientSize">Gradient Length</label>
+							<p class="hint">How far the active colour reaches across each line.</p>
+						</div>
+						<div class="field-input slider-line wide">
+							<input type="range" id="wpGradientSize" min="1" max="100" value="50">
+							<span id="wpGradientSizeValue">50</span>%
+						</div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="wpColor1">Gradient Colours</label>
+							<p class="hint">The two colours alternate from line to line.</p>
+						</div>
+						<div class="field-input color-pair">
+							<input type="color" id="wpColor1" value="#0000FF">
+							<label for="wpColor2">to</label>
+							<input type="color" id="wpColor2" value="#FF0000">
+						</div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="wpTextColor">Fade Colour</label>
+							<p class="hint">The colour each gradient fades into.</p>
+						</div>
+						<div class="field-input"><input type="color" id="wpTextColor" value="#000000"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="wpUseDpText">Use Cloak Text Colour</label>
+							<p class="hint">Fade into the text colour chosen on the Cloak tab.</p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="wpUseDpText" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="wpAutoContrast">Auto Contrast</label>
+							<p class="hint">Lighten gradients on dark cloaks and dark PDF pages.</p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="wpAutoContrast" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="wpIncludeHeadings">Include Headings</label>
+							<p class="hint">Apply gradients to headings as well as body text.</p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="wpIncludeHeadings" class="toggle"></div>
+					</div>
+
+					<div class="preview-wrap">
+						<div class="preview-label">Live preview</div>
+						<div id="wp-preview">WaspLine makes long text easier to follow by guiding the eye from one line to the next. The gradient starts at the beginning of the line and fades into your normal text colour.</div>
+					</div>
+				</section>
+
+				<section class="card">
+					<div class="card-head">
+						<h2>PDF reader</h2>
+						<p>Open PDFs in the bundled reader with layout and clean-text views.</p>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="pdfAutoOpen">Open PDFs Automatically</label>
+							<p class="hint">Top-level PDF links open in the WaspLine reader.</p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="pdfAutoOpen" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="pdfDefaultView">Default PDF View</label>
+						</div>
+						<div class="field-input">
+							<select id="pdfDefaultView">
+								<option value="layout">Page layout</option>
+								<option value="text">Clean text</option>
+							</select>
+						</div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="pdfDark">Dark PDF Pages</label>
+							<p class="hint">Invert the page canvas in the reader.</p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="pdfDark" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="pdfSkipAttachments">Skip Attachments</label>
+							<p class="hint">Do not intercept PDF downloads.</p>
+						</div>
+						<div class="field-input"><input type="checkbox" id="pdfSkipAttachments" class="toggle"></div>
+					</div>
+
+					<div class="field">
+						<div class="field-copy">
+							<label for="pdfExceptions">PDF Exceptions</label>
+							<p class="hint">One domain per line. These keep using the browser viewer.</p>
+						</div>
+						<div class="field-input"><textarea id="pdfExceptions" placeholder="example.com&#10;intranet.local"></textarea></div>
+					</div>
+
+					<div class="card-actions">
+						<button type="button" id="openPdfReader" class="btn primary">Open PDF reader / local file</button>
+					</div>
+				</section>
 			</div>
-			<div id="importexport">
-				<table cellspacing="5" cellpadding="0" border="0">
-					<tr class="first"><td><strong>Import</strong></div></td><td><strong>Export</strong> (<a href="javascript:;" id="settingsall">select all</a>)</td></tr>
-					<tr><td><textarea id="settingsimport"></textarea><br/><br /><input type="button" value="Import" id="importsettings" /></td><td><strong><textarea id="settingsexport" readonly="readonly"></textarea></strong><br/><br /><input type="button" value="Save as Text File" id="savetxt" /></td></tr>
-				</table>
+
+			<div id="shortcuts" class="tab-panel">
+				<section class="card">
+					<div class="card-head">
+						<h2>Browser shortcuts</h2>
+						<p>These shortcuts work anywhere in the browser and are managed by Chrome or Edge, not by this page.</p>
+					</div>
+
+					<div id="shortcut-list" class="shortcut-list" aria-live="polite"></div>
+
+					<div class="card-actions">
+						<button type="button" id="openBrowserShortcuts" class="btn primary">Open browser shortcut settings</button>
+					</div>
+
+					<p class="note">If a shortcut is already taken by the browser, assign a different one. In Chrome and Edge the page is <code>chrome://extensions/shortcuts</code>.</p>
+				</section>
+
+				<section class="card">
+					<div class="card-head">
+						<h2>In-page key bindings</h2>
+						<p>Optional shortcuts that run inside web pages even when the browser command is unassigned. Click a field, then press the combination.</p>
+					</div>
+
+					<div class="field" id="hotkeyrow">
+						<div class="field-copy">
+							<label for="hotkey">Cloak + WaspLine</label>
+							<p class="hint">Toggles both the cloak and the reading gradient.</p>
+						</div>
+						<div class="field-input">
+							<input type="text" id="hotkey" class="hotkey-input mousetrap" readonly>
+							<input type="button" id="hotkeyrecord" class="btn small i18_hotkey_record" value="Record">
+						</div>
+					</div>
+
+					<div class="field" id="paranoidhotkeyrow">
+						<div class="field-copy">
+							<label for="paranoidhotkey">Paranoid mode</label>
+							<p class="hint">Switches to the tightest cloak and back.</p>
+						</div>
+						<div class="field-input">
+							<input type="text" id="paranoidhotkey" class="hotkey-input mousetrap" readonly>
+							<input type="button" id="paranoidhotkeyrecord" class="btn small i18_hotkey_record" value="Record">
+						</div>
+					</div>
+
+					<div class="field" id="wpHotkeyrow">
+						<div class="field-copy">
+							<label for="wpHotkey">WaspLine only</label>
+							<p class="hint">Toggles the gradient without changing the cloak.</p>
+						</div>
+						<div class="field-input">
+							<input type="text" id="wpHotkey" class="hotkey-input mousetrap" readonly>
+							<input type="button" id="wpHotkeyrecord" class="btn small i18_hotkey_record" value="Record">
+						</div>
+					</div>
+
+					<p class="note">If you assign the same combination as a browser command, the browser command takes over and the in-page binding is ignored to avoid toggling twice.</p>
+				</section>
+
+				<section class="card">
+					<div class="card-head">
+						<h2>Inside the PDF reader</h2>
+						<p>The reader also has its own page shortcuts, active while it is focused.</p>
+					</div>
+					<div class="shortcut-list">
+						<div class="shortcut-row"><span>Toggle WaspLine</span><span class="shortcut-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>K</kbd></span></div>
+						<div class="shortcut-row"><span>Switch Layout / Text</span><span class="shortcut-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>L</kbd></span></div>
+					</div>
+					<p class="note">Browser shortcuts take priority. When the reader is focused, the toggle shortcuts are routed to the reader.</p>
+				</section>
+			</div>
+
+			<div id="importexport" class="tab-panel">
+				<section class="card">
+					<div class="card-head">
+						<h2>Import / Export</h2>
+						<p>Move your settings between profiles or keep a backup.</p>
+					</div>
+
+					<div class="io-grid">
+						<div>
+							<h3>Import</h3>
+							<textarea id="settingsimport" spellcheck="false" placeholder="Paste exported settings here"></textarea>
+							<button type="button" id="importsettings" class="btn primary">Import</button>
+						</div>
+						<div>
+							<h3>Export</h3>
+							<textarea id="settingsexport" readonly></textarea>
+							<div class="card-actions">
+								<button type="button" id="settingsall" class="btn ghost">Select all</button>
+								<button type="button" id="savetxt" class="btn primary">Save as text file</button>
+							</div>
+						</div>
+					</div>
+				</section>
 			</div>
 		</div>
-		<div class="right"><br /><input type="button" class="i18_save" value="Save" /> <input type="button" value="Close" class="i18_close" /></div>
-		<br class="clear">
-		
-	</div>
-	<form action="https://www.paypal.com/cgi-bin/webscr" method="post" style="display: inline;">
-	<input type="hidden" name="cmd" value="_s-xclick">
-	<input type="hidden" name="encrypted" value="-----BEGIN PKCS7-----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-----END PKCS7-----">
-	<input type="image" src="./img/icon48.png" border="0" name="submit" class="i18_supportimg" alt="Support Andrew!" title="Support Andrew!">
-	</form> <span class="i18_support">Support Andrew!</span><br /><br />Bitcoin: <strong>39VJ5L9Yd6WocG6r88uE7ZZnM5J2M5bW92</strong><br /><br />
-	<i style="width:937px; display:block;"><span class="i18_people">People who bought Andrew coffee</span>: Leonardo C., 朱之灏, Donald D., John B., Patrick H., Luke C., Eric G., Brian B., Daniel C., Joel D., Joseph W., David M., Rafal W., Ip L., Caillin P., Simon B., Keith T., Peter C., Gordon M., James M., Ranjan S., Philipp B., Rommel G., Todd A., Jason T., Vineet W., Adam C., Jim M., Alex U., Stanislav S., George T., Genere S., Kevin S., Jérémy P., Carlos S., Miguel L., Adrian H., Scott B., Daniel C., Mark M., Timothy D., Alexis B., Peter C., Christiaan E., Matthew L., Russell H., David D., Keith S., Elena G., Rafael V., Scott F., Paul M., Danielle F., 曾 信夫, Jon T., Barry D., Andrew H., Ma X., Frank E., Alex W., Roger S., Artem S., Wassim N., Rajat N., Vadim P., Celia D., Mikyas W., Reann M., Gabriel J., Anthony Z., Kai Cheong W., Jason T., Michael L., Maximilian B., Anton C., Koen de W., Juan de Dios Egido A., Harry P., Jaiganesh R., Mark Rafael R., Adam B., Matteo M., Zhiyi W., Joseph D., champiton</i><br />
-	<i style="width:937px; display:block;"><span class="i18_translators">People who helped translate</span>: Christoph and ljan (Deutsch), Luciano (Español), Yamaji and cignoir (Japanese), Jérémy (Français), VeryFriend (Russian), Lorenzo (Italian), Cleber (Português do Brasil), Serdar (Turkish)</i><br />
-	<i><span class="i18_help">If you can help translate or improve, please contact me</span>: <a href="mailto:andryou@gmail.com">andryou@gmail.com</a></i><br /><br />
-	<i><a href="https://twitter.com/andryou" target="_blank">Follow me (@andryou) on Twitter!</a><br /><br />
-	<i>Decreased Productivity for: <a href="https://chrome.google.com/extensions/detail/nlbpiflhmdcklcbihngeffpmoklbiooj" target="_blank">Chrome</a> / <a href="https://addons.mozilla.org/firefox/addon/decreased-productivity-andryou/" target="_blank">Firefox</a> | <a href="https://github.com/andryou/Decreased-Productivity" target="_blank">Decreased Productivity on Github</a> | <a href="updated.html" target="_blank">View DP Update Page</a></i>
-	<script type="text/javascript" src="js/options.js"></script>
+
+		<footer class="app-footer">
+			<span>Decreased Productivity + WaspLine</span>
+			<div class="footer-actions">
+				<button type="button" class="btn ghost i18_close">Close</button>
+				<button type="button" class="btn primary i18_save">Save</button>
+			</div>
+		</footer>
+	</main>
+</div>
+<script type="text/javascript" src="js/options.js"></script>
 </body>
 </html>

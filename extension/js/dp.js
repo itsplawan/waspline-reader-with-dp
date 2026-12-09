@@ -422,17 +422,32 @@ function titleRestore() {
   if (origtitle) document.title = origtitle;
 }
 
+function normalizeCombo(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/command|cmd|meta/g, 'ctrl')
+    .replace(/\+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function hotkeySet(hotkeys) {
   if (dphotkeylistener) dphotkeylistener.reset();
   if (!hotkeys || hotkeys.enableToggle !== 'true') return;
   dphotkeylistener = new window.keypress.Listener();
+  var browser = hotkeys.browser || {};
 
-  if (hotkeys.hotkey) {
+  // Skip a binding when the browser command already owns it, otherwise the
+  // action would fire twice.
+  if (hotkeys.hotkey && normalizeCombo(hotkeys.hotkey) !== browser.cloak) {
     dphotkeylistener.simple_combo(hotkeys.hotkey.toLowerCase(), function () {
       sendMessage({ reqtype: 'toggle' });
     });
   }
-  if (hotkeys.paranoidhotkey) {
+  if (
+    hotkeys.paranoidhotkey &&
+    normalizeCombo(hotkeys.paranoidhotkey) !== browser.paranoid
+  ) {
     dphotkeylistener.simple_combo(
       hotkeys.paranoidhotkey.toLowerCase(),
       function () {
@@ -440,7 +455,11 @@ function hotkeySet(hotkeys) {
       }
     );
   }
-  if (hotkeys.wpEnable === 'true' && hotkeys.wpHotkey) {
+  if (
+    hotkeys.wpEnable === 'true' &&
+    hotkeys.wpHotkey &&
+    normalizeCombo(hotkeys.wpHotkey) !== browser.waspline
+  ) {
     dphotkeylistener.simple_combo(hotkeys.wpHotkey.toLowerCase(), function () {
       sendMessage({ reqtype: 'waspline-toggle' });
     });

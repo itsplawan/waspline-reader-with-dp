@@ -139,10 +139,6 @@
     "description": "Yeşil",
     "message": "Yeşil"
   },
-  "help": {
-    "description": "Tercüme veya geliştirmeye yardımcı olabilirseniz, lütfen bana ulaşın",
-    "message": "Tercüme veya geliştirmeye yardımcı olabilirseniz, lütfen bana ulaşın"
-  },
   "hidetitles": {
     "description": "Sayfa başlıklarını gizle",
     "message": "Sayfa başlıklarını gizle"
@@ -210,10 +206,6 @@
   "pastesettings": {
     "description": "Ayarlara yapıştırın ve tekrar deneyin",
     "message": "Ayarlara yapıştırın ve tekrar deneyin"
-  },
-  "people": {
-    "description": "Andrew kahve satın alanlar",
-    "message": "Andrew kahve satın alanlar"
   },
   "pink": {
     "description": "Pembe",
@@ -323,10 +315,6 @@
     "description": "gizlenmiş sayfalardan açılan yeni sekmeler de gizlenir",
     "message": "gizlenmiş sayfalardan açılan yeni sekmeler de gizlenir"
   },
-  "support": {
-    "description": "Andrew i destekle!",
-    "message": "Andrew i destekle!"
-  },
   "test1": {
     "description": "Bir test linki",
     "message": "Bir test linki"
@@ -358,10 +346,6 @@
   "paranoidhotkey": {
     "description": "Paronayak Kısayolu",
     "message": "Paronayak Kısayolu"
-  },
-  "translators": {
-    "description": "Çeviriye yardımcı olan kişiler",
-    "message": "Çeviriye yardımcı olan kişiler"
   },
   "uncloak": {
     "description": "Gizlemeyi iptal et",

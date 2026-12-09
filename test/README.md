@@ -70,7 +70,8 @@ node test/screenshots.mjs
 ```
 
 This rewrites `screenshots/article-light.png`, `article-dark.png`,
-`options-waspline.png`, `pdf-layout.png`, and `pdf-text.png`.
+`options-waspline.png`, `options-shortcuts.png`, `pdf-layout.png`, and
+`pdf-text.png`.
 
 ## Notes
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.48.0 — 2026-12-08
+
+- Registered real browser commands for cloak + WaspLine, WaspLine only,
+  paranoid mode, opening Options, opening the PDF reader, switching the PDF
+  layout, and inverting PDF pages. They appear in
+  `chrome://extensions/shortcuts` and can be rebound there.
+- Rebuilt the Options page as a modern card layout with a dedicated Shortcuts
+  tab that lists the live browser bindings and links to the browser settings.
+- Kept the in-page hotkey recorder as an optional fallback and made the content
+  script skip a binding when a browser command owns the same combination, so
+  actions never fire twice.
+- Removed the PayPal, Bitcoin, donor, and social-media blocks from the Options
+  and update pages.
+
 ## 0.47.1 — 2026-12-08
 
 - Painted PDF WaspLine colours directly into the page canvas, one colour per

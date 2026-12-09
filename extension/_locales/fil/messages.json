@@ -135,10 +135,6 @@
       "description": "Green",
       "message": "Green"
    },
-   "help": {
-      "description": "If you can help translate or improve, please contact me",
-      "message": "Kung maaari kang makatulong na isalin o pagbutihin, mangyaring ugnay sa akin"
-   },
    "hidetitles": {
       "description": "Hide Page Titles",
       "message": "Itago ang mga Pahina ng Pamagat"
@@ -194,10 +190,6 @@
    "paranoid": {
       "description": "Paranoid (hide everything)",
       "message": "Paranoyd (itago ang lahat)"
-   },
-   "people": {
-      "description": "People who bought Andrew coffee",
-      "message": "mga taong bumili Andrew kape"
    },
    "pink": {
       "description": "Pink",
@@ -307,10 +299,6 @@
       "description": "new tabs from cloaked pages are cloaked",
       "message": "bagong tab mula sa cloaked pahina ay cloaked"
    },
-   "support": {
-      "description": "Support Andrew!",
-      "message": "Support Andrew!"
-   },
    "test1": {
       "description": "A test link",
       "message": "Ang isang pagsubok link"
@@ -342,10 +330,6 @@
    "paranoidhotkey": {
       "description": "Paranoid Hotkey",
       "message": "Paranoid Hotkey"
-   },
-   "translators": {
-      "description": "People who helped translate",
-      "message": "Mga tao na nakatulong isalin"
    },
    "uncloak": {
       "description": "Uncloak",

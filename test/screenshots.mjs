@@ -146,6 +146,9 @@ async function main() {
 
   // Options -> WaspLine tab.
   await options.send("Page.bringToFront");
+  await options.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-color-scheme", value: "light" }],
+  });
   await options.send("Emulation.setDeviceMetricsOverride", {
     width: 1000,
     height: 1150,
@@ -162,7 +165,7 @@ async function main() {
     })()`
   );
   await sleep(700);
-  // Trim to the options card so the credit/donation block is not captured.
+  // Trim to the options card so the surrounding page is not captured.
   const clip = await options.evaluate(
     optionsCtx.id,
     `(() => {
@@ -172,6 +175,22 @@ async function main() {
     })()`
   );
   await screenshot(options, "options-waspline.png", { clip });
+
+  // Options -> Shortcuts tab.
+  await options.evaluate(
+    optionsCtx.id,
+    `document.querySelector('a[href="#shortcuts"]').click()`
+  );
+  await sleep(900);
+  const shortcutsClip = await options.evaluate(
+    optionsCtx.id,
+    `(() => {
+      window.scrollTo(0, 0);
+      const r = document.getElementById("main").getBoundingClientRect();
+      return { x: 0, y: 0, width: Math.ceil(r.right) + 16, height: Math.ceil(r.bottom) + 10 };
+    })()`
+  );
+  await screenshot(options, "options-shortcuts.png", { clip: shortcutsClip });
 
   // PDF reader: light layout, then clean text.
   await setSettings(options, optionsCtx, {

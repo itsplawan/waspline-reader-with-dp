@@ -139,10 +139,6 @@
       "description": "Green",
       "message": "Green"
    },
-   "help": {
-      "description": "If you can help translate or improve, please contact me",
-      "message": "If you can help translate or improve, please contact me"
-   },
    "hidetitles": {
       "description": "Hide Page Titles",
       "message": "Hide Page Titles"
@@ -210,10 +206,6 @@
    "pastesettings": {
       "description": "Paste in settings and try again",
       "message": "Paste in settings and try again"
-   },
-   "people": {
-      "description": "People who bought Andrew coffee",
-      "message": "People who bought Andrew coffee"
    },
    "pink": {
       "description": "Pink",
@@ -323,10 +315,6 @@
       "description": "new tabs from cloaked pages are cloaked",
       "message": "new tabs from cloaked pages are cloaked"
    },
-   "support": {
-      "description": "Support Andrew!",
-      "message": "Support Andrew!"
-   },
    "test1": {
       "description": "A test link",
       "message": "A test link"
@@ -336,12 +324,12 @@
       "message": "Link"
    },
    "toggle": {
-      "description": "Enable Key Toggling",
-      "message": "Enable Key Toggling"
+      "description": "Enable keyboard shortcuts",
+      "message": "Enable Keyboard Shortcuts"
    },
    "toggle2": {
-      "description": "press the set hotkey to toggle",
-      "message": "press the set hotkey to toggle"
+      "description": "Use the shortcuts shown in the Shortcuts tab",
+      "message": "Use the shortcuts shown in the Shortcuts tab"
    },
    "hotkey": {
       "description": "Hotkey Combination",
@@ -358,10 +346,6 @@
    "paranoidhotkey": {
       "description": "Paranoid Hotkey",
       "message": "Paranoid Hotkey"
-   },
-   "translators": {
-      "description": "People who helped translate",
-      "message": "People who helped translate"
    },
    "uncloak": {
       "description": "Uncloak",

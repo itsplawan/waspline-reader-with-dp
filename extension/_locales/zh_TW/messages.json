@@ -135,10 +135,6 @@
       "description": "Green",
       "message": "綠色"
    },
-   "help": {
-      "description": "If you can help translate or improve, please contact me",
-      "message": "如果你能幫助翻譯或改善，請與我聯繫"
-   },
    "hidetitles": {
       "description": "Hide Page Titles",
       "message": "隱藏頁面標題"
@@ -194,10 +190,6 @@
    "paranoid": {
       "description": "Paranoid (hide everything)",
       "message": "偏執狂（隱藏一切）"
-   },
-   "people": {
-      "description": "People who bought Andrew coffee",
-      "message": "人誰買安德魯咖啡"
    },
    "pink": {
       "description": "Pink",
@@ -307,10 +299,6 @@
       "description": "new tabs from cloaked pages are cloaked",
       "message": "新標籤頁是隱形的隱形"
    },
-   "support": {
-      "description": "Support Andrew!",
-      "message": "安德魯的支持！"
-   },
    "test1": {
       "description": "A test link",
       "message": "一考鏈接"
@@ -342,10 +330,6 @@
    "paranoidhotkey": {
       "description": "Paranoid Hotkey",
       "message": "偏執熱鍵"
-   },
-   "translators": {
-      "description": "People who helped translate",
-      "message": "人們誰幫翻譯"
    },
    "uncloak": {
       "description": "Uncloak",

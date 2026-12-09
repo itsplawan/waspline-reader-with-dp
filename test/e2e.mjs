@@ -205,6 +205,37 @@ async function main() {
   check("Options page has a WaspLine tab", optionFields.tabs.includes("WaspLine"), optionFields.tabs);
   check("Options page exposes WaspLine controls", optionFields.preview === true);
   check("Default WaspLine hotkey is Ctrl+Shift+L", optionFields.wpHotkey === "CTRL SHIFT L", optionFields.wpHotkey);
+  check("Options page has a Shortcuts tab", optionFields.tabs.includes("Shortcuts"), optionFields.tabs);
+
+  const expectedCommands = [
+    "toggle-cloak",
+    "toggle-waspline",
+    "toggle-paranoid",
+    "open-options",
+    "open-pdf-reader",
+    "pdf-layout-text",
+    "pdf-toggle-invert",
+  ];
+  const commands = await options.evaluate(
+    optionsCtx,
+    `new Promise((resolve) => chrome.commands.getAll((list) => resolve(list.map((c) => c.name))))`,
+    true
+  );
+  check(
+    "Browser commands are registered",
+    expectedCommands.every((name) => commands.includes(name)),
+    commands
+  );
+
+  const shortcutRows = await options.evaluate(
+    optionsCtx,
+    `document.querySelectorAll("#shortcut-list .shortcut-row").length`
+  );
+  check(
+    "Shortcut list shows every binding",
+    shortcutRows >= expectedCommands.length,
+    shortcutRows
+  );
 
   const saved = await options.evaluate(
     optionsCtx,

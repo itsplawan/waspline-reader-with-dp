@@ -135,10 +135,6 @@
       "description": "Green",
       "message": "绿色"
    },
-   "help": {
-      "description": "If you can help translate or improve, please contact me",
-      "message": "如果你能帮助翻译或改善，请与我联系"
-   },
    "hidetitles": {
       "description": "Hide Page Titles",
       "message": "隐藏页面标题"
@@ -194,10 +190,6 @@
    "paranoid": {
       "description": "Paranoid (hide everything)",
       "message": "偏执狂（隐藏的一切）"
-   },
-   "people": {
-      "description": "People who bought Andrew coffee",
-      "message": "买安德鲁咖啡的人"
    },
    "pink": {
       "description": "Pink",
@@ -307,10 +299,6 @@
       "description": "new tabs from cloaked pages are cloaked",
       "message": "是隐形的隐形页面的新标签"
    },
-   "support": {
-      "description": "Support Andrew!",
-      "message": "安德鲁的支持！"
-   },
    "test1": {
       "description": "A test link",
       "message": "测试链接"
@@ -342,10 +330,6 @@
    "paranoidhotkey": {
       "description": "Paranoid Hotkey",
       "message": "偏执热键"
-   },
-   "translators": {
-      "description": "People who helped translate",
-      "message": "帮助翻译"
    },
    "uncloak": {
       "description": "Uncloak",

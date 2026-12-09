@@ -135,10 +135,6 @@
       "description": "Green",
       "message": "Xanh"
    },
-   "help": {
-      "description": "If you can help translate or improve, please contact me",
-      "message": "Nếu bạn có thể dịch hoặc cải thiện, xin vui lòng liên hệ với tôi"
-   },
    "hidetitles": {
       "description": "Hide Page Titles",
       "message": "Hide Trang đề"
@@ -194,10 +190,6 @@
    "paranoid": {
       "description": "Paranoid (hide everything)",
       "message": "Paranoid (ẩn tất cả mọi thứ)"
-   },
-   "people": {
-      "description": "People who bought Andrew coffee",
-      "message": "Những người mua cà phê Andrew"
    },
    "pink": {
       "description": "Pink",
@@ -307,10 +299,6 @@
       "description": "new tabs from cloaked pages are cloaked",
       "message": "tab mới từ các trang mặc áo choàng tàng hình"
    },
-   "support": {
-      "description": "Support Andrew!",
-      "message": "Hỗ trợ Andrew!"
-   },
    "test1": {
       "description": "A test link",
       "message": "Một liên kết thử nghiệm"
@@ -342,10 +330,6 @@
    "paranoidhotkey": {
       "description": "Paranoid Hotkey",
       "message": "Hotkey Paranoid"
-   },
-   "translators": {
-      "description": "People who helped translate",
-      "message": "Những người đã giúp dịch"
    },
    "uncloak": {
       "description": "Uncloak",
