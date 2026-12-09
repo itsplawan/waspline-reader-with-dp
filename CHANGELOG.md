@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.49.4 — 2026-12-09
+
+- Sharpened PDF page rendering. Pages are now rasterised above the display
+  resolution (2× minimum, pixel-capped at deep zoom) instead of exactly at
+  device pixels, so canvas text no longer looks soft on 125%/150% Windows
+  displays.
+- Re-render page canvases when the display scale changes, so moving the window
+  between monitors or changing Windows scaling does not leave a stale bitmap
+  stretched by the compositor.
+
 ## 0.49.3 — 2026-12-09
 
 - Made PDF gesture zoom much faster and consistent across devices. Wheel

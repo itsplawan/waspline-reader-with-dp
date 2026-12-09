@@ -619,6 +619,27 @@ function renderNearbyLayout() {
 }
 
 /**
+ * Render pages above the display resolution. On a 125% Windows display a
+ * 1x canvas gets upscaled by the compositor and looks soft; a 2x bitmap
+ * downsamples to crisp text. Cap the total pixels so deep zoom levels do not
+ * allocate enormous canvases.
+ */
+const MAX_CANVAS_PIXELS = 16 * 1024 * 1024;
+function canvasOutputScale(viewport) {
+	const dpr = window.devicePixelRatio || 1;
+	let scale = Math.min(3, Math.max(dpr, 2));
+	const pixels =
+		Math.max(1, viewport.width) *
+		Math.max(1, viewport.height) *
+		scale *
+		scale;
+	if (pixels > MAX_CANVAS_PIXELS) {
+		scale *= Math.sqrt(MAX_CANVAS_PIXELS / pixels);
+	}
+	return scale;
+}
+
+/**
  * Re-render a page canvas in one of two modes:
  *   normal - PDF.js paints the page exactly as authored
  *   color  - full page, with per-character WaspLine colours baked in
@@ -655,9 +676,8 @@ async function renderEntryCanvas(entry, mode) {
 		}
 
 		const viewport = entry.viewport || page.getViewport({ scale: state.scale });
-		const outputScale = window.devicePixelRatio || 1;
-		const transform =
-			outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
+		const outputScale = entry.outputScale || canvasOutputScale(viewport);
+		const transform = [outputScale, 0, 0, outputScale, 0, 0];
 		const ctx = entry.canvas.getContext("2d", { alpha: false });
 		ctx.clearRect(0, 0, entry.canvas.width, entry.canvas.height);
 
@@ -745,7 +765,8 @@ async function renderLayoutPage(entry) {
 		entry.el.style.setProperty("--scale-factor", String(state.scale));
 
 		const canvas = document.createElement("canvas");
-		const outputScale = window.devicePixelRatio || 1;
+		const outputScale = canvasOutputScale(viewport);
+		entry.outputScale = outputScale;
 		canvas.width = Math.floor(viewport.width * outputScale);
 		canvas.height = Math.floor(viewport.height * outputScale);
 		entry.canvas = canvas;
@@ -1734,6 +1755,7 @@ function wireEvents() {
 		{ passive: true }
 	);
 	window.addEventListener("resize", () => applyTextViewZoom());
+	watchDevicePixelRatio();
 
 	window.addEventListener("beforeunload", () => {
 		if (state.objectUrl) {
@@ -1744,6 +1766,23 @@ function wireEvents() {
 			}
 		}
 	});
+}
+
+/** Re-render page canvases when the display scale (DPI) changes. */
+function watchDevicePixelRatio() {
+	let mq = null;
+	const onchange = () => {
+		arm();
+		if (state.pdf && state.view === "layout") {
+			rebuildLayoutAtScale({ preserveScroll: true });
+		}
+	};
+	const arm = () => {
+		if (mq) mq.removeEventListener("change", onchange);
+		mq = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+		mq.addEventListener("change", onchange, { once: true });
+	};
+	arm();
 }
 
 function wireOriginalLinks() {

@@ -1,3 +1,7 @@
+v0.49.4 (2026-12-09)
+- Sharper PDF pages: canvases render above the display resolution (2x minimum,
+  pixel-capped) and re-render when the display scale changes.
+
 v0.49.3 (2026-12-09)
 - Faster, device-consistent PDF zoom: wheel deltas are normalised across pixel,
   line, and page modes, and previews update once per animation frame.

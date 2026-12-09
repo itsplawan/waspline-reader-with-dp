@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Decreased Productivity + WaspLine Reader",
-  "version": "0.49.3",
+  "version": "0.49.4",
   "description": "Discreetly surf the web with color-gradient reading. Cloak pages, apply WaspLine gradients, and read PDFs with both.",
   "default_locale": "en",
   "minimum_chrome_version": "120",
