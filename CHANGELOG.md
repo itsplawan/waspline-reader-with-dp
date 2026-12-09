@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.49.3 — 2026-12-09
+
+- Made PDF gesture zoom much faster and consistent across devices. Wheel
+  deltas are normalised from pixel, line, and page modes, so a mouse notch, a
+  line-mode wheel, and a trackpad pinch all zoom at the same pace.
+- Preview updates are coalesced to one per animation frame, keeping pinch and
+  `Ctrl`+scroll smooth on high-resolution trackpads.
+
 ## 0.49.2 — 2026-12-09
 
 - PDFs now open at **100%** instead of auto-fitting, which was blowing pages up

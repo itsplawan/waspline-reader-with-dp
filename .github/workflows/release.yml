@@ -26,8 +26,11 @@ jobs:
           cd extension
           zip -r "../decreased-productivity-waspline-${VERSION}.zip" .
 
+      - name: Extract changelog
+        run: node scripts/release-notes.cjs
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release-notes.md
           files: decreased-productivity-waspline-*.zip
-          generate_release_notes: true

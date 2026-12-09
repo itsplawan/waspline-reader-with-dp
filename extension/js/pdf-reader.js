@@ -1510,16 +1510,43 @@ function scrollToZoomAnchor(anchor) {
 	if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) window.scrollBy(dx, dy);
 }
 
+// Wheel deltas arrive in pixels, lines, or pages depending on the device.
+// Normalise to pixels so a mouse notch, a line-mode wheel, and a trackpad
+// pinch all zoom at the same rate the system scrolls.
+function wheelDeltaPx(e) {
+	if (e.deltaMode === 1) return e.deltaY * 33;
+	if (e.deltaMode === 2) return e.deltaY * window.innerHeight;
+	return e.deltaY;
+}
+
+// Coalesce preview updates to one per animation frame. High-resolution
+// trackpads can fire far more wheel events than the screen can paint, and
+// writing `zoom` on every one of them forces a layout each time.
+let previewFrame = 0;
+let pendingPreview = null;
+
 /** Lightweight visual zoom while a gesture is in progress. */
 function applyZoomPreview(scale, anchor) {
-	const view = activeViewEl();
-	if (!view) return;
-	view.style.zoom = String(clamp(scale, 0.25, 5) / state.scale);
-	el.zoomLevel.textContent = `${Math.round(scale * 100)}%`;
-	if (anchor) scrollToZoomAnchor(anchor);
+	pendingPreview = { scale, anchor };
+	if (previewFrame) return;
+	previewFrame = requestAnimationFrame(() => {
+		previewFrame = 0;
+		const next = pendingPreview;
+		pendingPreview = null;
+		const view = activeViewEl();
+		if (!next || !view) return;
+		view.style.zoom = String(clamp(next.scale, 0.25, 5) / state.scale);
+		el.zoomLevel.textContent = `${Math.round(next.scale * 100)}%`;
+		if (next.anchor) scrollToZoomAnchor(next.anchor);
+	});
 }
 
 function clearZoomPreview() {
+	if (previewFrame) {
+		cancelAnimationFrame(previewFrame);
+		previewFrame = 0;
+	}
+	pendingPreview = null;
 	for (const view of [el.layoutView, el.textView]) {
 		if (view) view.style.zoom = "";
 	}
@@ -1835,11 +1862,10 @@ function wireGestures() {
 				};
 			}
 			wheel.at = now;
-			wheel.scale = clamp(
-				wheel.scale * Math.exp(-e.deltaY * 0.002),
-				0.25,
-				5
-			);
+			// ~35% per standard 100px notch; matches the pace of the system's
+			// own scroll/zoom instead of crawling on line-mode deltas.
+			const exponent = clamp(-wheelDeltaPx(e) * 0.003, -0.6, 0.6);
+			wheel.scale = clamp(wheel.scale * Math.exp(exponent), 0.25, 5);
 			if (wheel.anchor) {
 				wheel.anchor.x = e.clientX;
 				wheel.anchor.y = e.clientY;
@@ -1851,7 +1877,7 @@ function wireGestures() {
 				const finished = wheel;
 				wheel = null;
 				commitZoomPreview(finished.scale, finished.anchor);
-			}, 180);
+			}, 150);
 		},
 		{ passive: false }
 	);

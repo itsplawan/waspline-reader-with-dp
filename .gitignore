@@ -1,6 +1,7 @@
 # Build output
 dist/
 *.zip
+release-notes.md
 
 # Upstream archives and extracted dependency sources
 _src/

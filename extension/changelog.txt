@@ -1,3 +1,7 @@
+v0.49.3 (2026-12-09)
+- Faster, device-consistent PDF zoom: wheel deltas are normalised across pixel,
+  line, and page modes, and previews update once per animation frame.
+
 v0.49.2 (2026-12-09)
 - PDFs open at 100% instead of auto-fitting up to 200%; Fit is still available.
 - Edge build updated to include the gesture-zoom fix.
