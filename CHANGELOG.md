@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.49.1 — 2026-12-09
+
+- Fixed gesture zoom in the PDF reader. Pinch, trackpad pinch, and `Ctrl`+scroll
+  now scale the document itself, keep the content under the fingers or cursor,
+  and can zoom out from the initial fit instead of stopping at the browser's
+  page-zoom floor.
+
 ## 0.49.0 — 2026-12-09
 
 - Added a floating **WaspLine** button to PDFs that stay in the browser's own

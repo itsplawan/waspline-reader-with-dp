@@ -1375,23 +1375,37 @@ function updateZoomLabel() {
 	el.zoomLevel.textContent = `${Math.round(state.scale * 100)}%`;
 }
 
-function setScale(scale, { keepPage = true } = {}) {
+function setScale(
+	scale,
+	{ keepPage = true, anchor = null, preserveScroll = true } = {}
+) {
 	const prev = state.scale;
-	state.scale = clamp(scale, 0.25, 5);
-	if (Math.abs(prev - state.scale) < 0.0001) return;
+	const next = clamp(scale, 0.25, 5);
+	const changed = Math.abs(prev - next) >= 0.0001;
+	state.scale = next;
+	if (!changed && !anchor) return;
 	const current = parseInt(el.pageNum.value, 10) || 1;
 	updateZoomLabel();
 	applyTextViewZoom();
 
 	if (state.view === "layout" && state.pdf) {
-		rebuildLayoutAtScale();
-		if (keepPage) requestAnimationFrame(() => scrollToPage(current));
-	} else {
-		// Text view: percentage gradients adapt automatically; nothing to do.
+		if (changed) {
+			rebuildLayoutAtScale({
+				preserveScroll: preserveScroll && !anchor
+			});
+		}
+		if (anchor) scrollToZoomAnchor(anchor);
+		else if (changed && keepPage) {
+			requestAnimationFrame(() => scrollToPage(current));
+		}
+	} else if (anchor) {
+		// Text view only needs the font size to change; keep the same words
+		// under the pinch or cursor.
+		scrollToZoomAnchor(anchor);
 	}
 }
 
-function rebuildLayoutAtScale() {
+function rebuildLayoutAtScale({ preserveScroll = true } = {}) {
 	const prevScrollY = window.scrollY;
 	const prevFirst = activePageElements();
 	// Remember which page was at the top of the viewport.
@@ -1413,6 +1427,7 @@ function rebuildLayoutAtScale() {
 	}
 	el.layoutView.textContent = "";
 	buildLayout();
+	if (!preserveScroll) return;
 	// Restore approximate scroll position synchronously.
 	window.scrollTo(0, prevScrollY);
 	if (anchor) {
@@ -1434,6 +1449,94 @@ function fitWidth() {
 	const avail = Math.max(200, el.viewer.clientWidth - 40);
 	const s = avail / state.defaultDims.w;
 	setScale(s, { keepPage: true });
+}
+
+// ---------------------------------------------------------------------------
+// Gesture zoom (pinch, trackpad, Ctrl+wheel)
+// ---------------------------------------------------------------------------
+
+/** The visible document container and its page element selector. */
+function activeViewEl() {
+	return state.view === "layout" ? el.layoutView : el.textView;
+}
+
+function zoomPageSelector() {
+	return state.view === "layout" ? ".pdf-page" : ".pdf-text-page";
+}
+
+/**
+ * Pin a viewport point to a page and relative position inside it, so a zoom can
+ * keep the same words under the user's fingers or cursor.
+ */
+function captureZoomAnchor(x, y) {
+	const view = activeViewEl();
+	if (!view) return null;
+	const selector = zoomPageSelector();
+	let page = null;
+	const hit = document.elementFromPoint(x, y);
+	if (hit) page = hit.closest(selector);
+	if (!page) {
+		let best = null;
+		let bestDist = Infinity;
+		for (const candidate of view.querySelectorAll(selector)) {
+			const r = candidate.getBoundingClientRect();
+			if (r.width <= 0 || r.height <= 0) continue;
+			const d = Math.abs((r.top + r.bottom) / 2 - y);
+			if (d < bestDist) {
+				bestDist = d;
+				best = candidate;
+			}
+		}
+		page = best;
+	}
+	if (!page) return null;
+	const r = page.getBoundingClientRect();
+	return {
+		page: page.dataset.page,
+		rx: (x - r.left) / Math.max(1, r.width),
+		ry: (y - r.top) / Math.max(1, r.height),
+		x,
+		y
+	};
+}
+
+/** Scroll so the anchored page point lands back under the anchor coordinates. */
+function scrollToZoomAnchor(anchor) {
+	if (!anchor) return;
+	const view = activeViewEl();
+	if (!view) return;
+	const page = view.querySelector(
+		`${zoomPageSelector()}[data-page="${anchor.page}"]`
+	);
+	if (!page) return;
+	const r = page.getBoundingClientRect();
+	const dx = r.left + anchor.rx * r.width - anchor.x;
+	const dy = r.top + anchor.ry * r.height - anchor.y;
+	if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) window.scrollBy(dx, dy);
+}
+
+/** Lightweight visual zoom while a gesture is in progress. */
+function applyZoomPreview(scale, anchor) {
+	const view = activeViewEl();
+	if (!view) return;
+	view.style.zoom = String(clamp(scale, 0.25, 5) / state.scale);
+	el.zoomLevel.textContent = `${Math.round(scale * 100)}%`;
+	if (anchor) scrollToZoomAnchor(anchor);
+}
+
+function clearZoomPreview() {
+	for (const view of [el.layoutView, el.textView]) {
+		if (view) view.style.zoom = "";
+	}
+	updateZoomLabel();
+}
+
+/** Replace the preview with a real re-render at the final scale. */
+function commitZoomPreview(scale, anchor) {
+	clearZoomPreview();
+	if (Math.abs(scale - state.scale) >= 0.0001) {
+		setScale(scale, { keepPage: false, anchor, preserveScroll: false });
+	}
 }
 
 // ===========================================================================
@@ -1537,6 +1640,7 @@ async function init() {
 	wireEvents();
 	wireDragAndDrop();
 	wireKeyboard();
+	wireGestures();
 	wireMessages();
 	wireStorageChanges();
 	wireOriginalLinks();
@@ -1645,6 +1749,117 @@ function wireOriginalLinks() {
 			}
 		});
 	}
+}
+
+function wireGestures() {
+	let pinch = null;
+	let wheel = null;
+
+	const distance = (a, b) =>
+		Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+	const midpoint = (a, b) => ({
+		x: (a.clientX + b.clientX) / 2,
+		y: (a.clientY + b.clientY) / 2
+	});
+
+	const endPinch = () => {
+		if (!pinch) return;
+		const finished = pinch;
+		pinch = null;
+		document.body.classList.remove("pinching");
+		commitZoomPreview(finished.scale, finished.anchor);
+	};
+
+	// Two-finger pinch on touch screens. `touch-action` in the stylesheet keeps
+	// the browser from page-zooming, so the document itself scales instead.
+	document.addEventListener(
+		"touchstart",
+		(e) => {
+			if (e.touches.length !== 2 || !state.pdf) return;
+			const [a, b] = e.touches;
+			const dist = distance(a, b);
+			if (dist < 24) return;
+			const mid = midpoint(a, b);
+			pinch = {
+				startDist: dist,
+				startScale: state.scale,
+				scale: state.scale,
+				anchor: captureZoomAnchor(mid.x, mid.y)
+			};
+			document.body.classList.add("pinching");
+		},
+		{ passive: true }
+	);
+
+	document.addEventListener(
+		"touchmove",
+		(e) => {
+			if (!pinch || e.touches.length !== 2) return;
+			e.preventDefault();
+			const [a, b] = e.touches;
+			const dist = distance(a, b);
+			if (pinch.startDist <= 0) return;
+			const mid = midpoint(a, b);
+			pinch.scale = clamp(
+				pinch.startScale * (dist / pinch.startDist),
+				0.25,
+				5
+			);
+			if (pinch.anchor) {
+				pinch.anchor.x = mid.x;
+				pinch.anchor.y = mid.y;
+			}
+			applyZoomPreview(pinch.scale, pinch.anchor);
+		},
+		{ passive: false }
+	);
+
+	document.addEventListener(
+		"touchend",
+		(e) => {
+			if (pinch && e.touches.length < 2) endPinch();
+		},
+		{ passive: true }
+	);
+	document.addEventListener("touchcancel", endPinch, { passive: true });
+
+	// Trackpad pinch and Ctrl+wheel. Chromium reports trackpad pinch as a wheel
+	// event with ctrlKey set; both paths should scale the PDF, not the page.
+	window.addEventListener(
+		"wheel",
+		(e) => {
+			if (!e.ctrlKey || !state.pdf) return;
+			e.preventDefault();
+			const now = performance.now();
+			if (!wheel || now - wheel.at > 600) {
+				wheel = {
+					scale: state.scale,
+					anchor: captureZoomAnchor(e.clientX, e.clientY),
+					at: now,
+					timer: 0
+				};
+			}
+			wheel.at = now;
+			wheel.scale = clamp(
+				wheel.scale * Math.exp(-e.deltaY * 0.002),
+				0.25,
+				5
+			);
+			if (wheel.anchor) {
+				wheel.anchor.x = e.clientX;
+				wheel.anchor.y = e.clientY;
+			}
+			applyZoomPreview(wheel.scale, wheel.anchor);
+			clearTimeout(wheel.timer);
+			wheel.timer = setTimeout(() => {
+				if (!wheel) return;
+				const finished = wheel;
+				wheel = null;
+				commitZoomPreview(finished.scale, finished.anchor);
+			}, 180);
+		},
+		{ passive: false }
+	);
 }
 
 function wireKeyboard() {

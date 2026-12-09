@@ -364,6 +364,56 @@ async function main() {
     surfaces
   );
 
+  // Pinch-to-zoom must scale the PDF itself (including zooming out from the
+  // initial fit), not the browser's page zoom.
+  await tab.send("Emulation.setTouchEmulationEnabled", {
+    enabled: true,
+    maxTouchPoints: 2,
+  });
+  const zoomState = () =>
+    tab.evaluate(
+      pdfCtx.id,
+      `(() => {
+        const page = document.querySelector(".pdf-page");
+        return {
+          label: document.getElementById("zoomLevel").textContent,
+          width: Math.round(page.getBoundingClientRect().width)
+        };
+      })()`
+    );
+
+  const beforePinch = await zoomState();
+  const cx = 640;
+  const cy = 400;
+  const touchPoints = (gap) => [
+    { x: cx - gap, y: cy, id: 1 },
+    { x: cx + gap, y: cy, id: 2 },
+  ];
+  await tab.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: touchPoints(180),
+  });
+  for (let i = 1; i <= 6; i++) {
+    await tab.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: touchPoints(180 - 20 * i),
+    });
+    await sleep(30);
+  }
+  await tab.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await sleep(1200);
+  const afterPinch = await zoomState();
+  check(
+    "PDF pinch zooms out from the initial fit",
+    afterPinch.width < beforePinch.width &&
+      afterPinch.label !== beforePinch.label,
+    { beforePinch, afterPinch }
+  );
+  await tab.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+
   await tab.evaluate(pdfCtx.id, `document.getElementById("darkToggle").click()`);
   await sleep(800);
   const dark = await tab.evaluate(

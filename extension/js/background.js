@@ -5,7 +5,7 @@
 'use strict';
 
 const DEFAULT_SETTINGS = {
-  version: '0.49.0',
+  version: '0.49.1',
   enable: 'true',
   enableToggle: 'true',
   hotkey: 'CTRL SHIFT K',

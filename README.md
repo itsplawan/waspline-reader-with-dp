@@ -144,7 +144,8 @@ between the two.
 
 The reader toolbar provides:
 
-- Page navigation, zoom, and **Fit** width.
+- Page navigation, zoom, and **Fit** width. Pinch, trackpad pinch, and
+  `Ctrl`+scroll zoom the document itself instead of the browser's page zoom.
 - **Layout** and **Text** views.
 - **WaspLine** and **Invert** toggles.
 - **Open local PDF** for a file picker, plus drag and drop anywhere on the page.
