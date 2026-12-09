@@ -42,10 +42,14 @@ required to use it.
   cloak.
 - **PDF auto-open**: PDF links open in the bundled reader instead of the
   browser viewer, with domain exceptions and attachment detection.
+- **Or keep the browser's viewer**: turn auto-open off and a floating WaspLine
+  button appears on browser PDFs. Clicking the toolbar icon on a PDF does the
+  same thing.
 - **Two PDF views**: the original page layout with a selectable text layer, and
   a clean continuous text view for long-form reading.
-- **Dark reading**: inverted PDF pages and a dark reader theme derived from your
-  cloak colours.
+- **Native-style reader**: a dark page backdrop, compact toolbar, and white paper
+  that match the Chrome, Edge, and Brave PDF viewer instead of a white app shell.
+- **Dark reading**: inverted PDF pages and a matching dark toolbar.
 - **Local settings**: no account, no sync service, and no analytics.
 
 ## Install (unpacked)
@@ -76,7 +80,7 @@ there at any time.
 | `Ctrl+Shift+L` | Toggle WaspLine alone |
 | `Alt+P` | Toggle Paranoid mode |
 | Not set | Open Options |
-| Not set | Open the PDF reader |
+| Not set | Open the current PDF in the WaspLine reader |
 | Not set | Switch the PDF reader between Layout and Text |
 | Not set | Invert PDF pages |
 
@@ -128,6 +132,15 @@ bundled reader. This covers `.pdf` URLs and responses served as
 - **Skip Attachments** - do not intercept PDFs sent with
   `Content-Disposition: attachment`.
 - **Default PDF View** - start in **Page layout** or **Clean text**.
+- **WaspLine Button on Browser PDFs** - show a floating button when a PDF stays
+  in the browser's own viewer. The toolbar icon also shows a **PDF** badge on
+  those tabs; click it to reopen the same file in the WaspLine reader.
+
+The reader chrome is deliberately close to the browser's built-in viewer: a dark
+backdrop, a compact light or dark toolbar, and white paper pages. It is still a
+separate extension page, because browsers block extensions from styling or
+scripting the protected built-in PDF viewer. The floating button is the bridge
+between the two.
 
 The reader toolbar provides:
 
@@ -215,8 +228,9 @@ node test/e2e.mjs
 
 `test/e2e.mjs` detects the unpacked extension ID from the running service
 worker, so it is not tied to one machine. It checks WaspLine apply/reset,
-cloak integration, options persistence, PDF routing, gradients, dark mode, and
-console errors. `test/screenshots.mjs` regenerates the images above. See
+cloak integration, options persistence, PDF routing, gradients, dark mode, the
+floating button on browser-viewer PDFs, and console errors.
+`test/screenshots.mjs` regenerates the images above. See
 [test/README.md](test/README.md) for the full launch commands.
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which packages the
@@ -228,6 +242,9 @@ artifact.
 
 - Only top-level PDF navigations are intercepted. PDFs embedded in a page stay
   with the page.
+- Browsers block extensions from theming or scripting the built-in PDF viewer
+  itself. The floating button sits on the outer tab so the same file can be
+  reopened in the reader.
 - The WaspLine content script works on normal DOM text. Shadow DOM and
   cross-origin iframes are not covered, and canvas-rendered text on ordinary
   pages is left alone. The bundled PDF reader handles PDF canvases itself.

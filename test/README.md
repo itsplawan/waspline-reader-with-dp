@@ -58,6 +58,7 @@ so it works on any machine. It checks:
 - Combined cloak + WaspLine toggling
 - Options page fields and persistence
 - PDF auto-open, page rendering, gradients, dark mode, and text view
+- Floating WaspLine button and PDF badge on browser-viewer PDFs
 - Absence of console errors and uncaught exceptions
 
 ## Screenshots

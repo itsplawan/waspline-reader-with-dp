@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.49.0 — 2026-12-09
+
+- Added a floating **WaspLine** button to PDFs that stay in the browser's own
+  PDF viewer. It reopens the same file in the bundled reader with gradients on.
+- The toolbar icon now shows a **PDF** badge on browser-viewer PDFs and opens
+  that file in the reader when clicked.
+- Restyled the reader to match the native Chrome, Edge, and Brave PDF viewer:
+  dark page backdrop, compact light-or-dark toolbar, white paper pages, and a
+  dark empty/error panel instead of a white app card.
+- Added **WaspLine Button on Browser PDFs** to the PDF settings.
+
 ## 0.48.0 — 2026-12-08
 
 - Registered real browser commands for cloak + WaspLine, WaspLine only,

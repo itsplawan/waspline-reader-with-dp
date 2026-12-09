@@ -5,7 +5,7 @@
 'use strict';
 
 const DEFAULT_SETTINGS = {
-  version: '0.48.0',
+  version: '0.49.0',
   enable: 'true',
   enableToggle: 'true',
   hotkey: 'CTRL SHIFT K',
@@ -59,11 +59,13 @@ const DEFAULT_SETTINGS = {
   pdfDefaultView: 'layout',
   pdfDark: 'false',
   pdfSkipAttachments: 'true',
-  pdfExceptions: ''
+  pdfExceptions: '',
+  pdfOverlayButton: 'true'
 };
 
 const PDF_RULE_ID = 1001;
 const WASP_BADGE_COLOR = '#6c3cff';
+const CHROME_PDF_VIEWER = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/';
 
 let S = { ...DEFAULT_SETTINGS };
 let blackList = [];
@@ -72,6 +74,7 @@ let cloakedTabs = new Set();
 let uncloakedTabs = new Set();
 let wasplineTabs = new Set();
 let wasplineOffTabs = new Set();
+let knownPdfTabs = new Set();
 let readyPromise = null;
 let browserShortcuts = {};
 
@@ -108,6 +111,62 @@ function isRestrictedUrl(url) {
     url.startsWith('moz-extension://') ||
     url.startsWith('data:')
   );
+}
+
+/** A direct PDF URL, including the built-in Chrome/Edge viewer wrappers. */
+function looksLikePdfUrl(url) {
+  if (!url) return false;
+  if (url.startsWith(chrome.runtime.getURL('pdf-reader.html'))) return false;
+  if (/\.pdf(?:[?#]|$)/i.test(url)) return true;
+  if (url.startsWith(CHROME_PDF_VIEWER)) return true;
+  return /^(?:chrome|edge):\/\/pdf-viewer\//i.test(url);
+}
+
+/** True when the tab is showing a PDF in the browser's own viewer. */
+function isDefaultPdfTab(tab) {
+  if (!tab || !tab.id) return false;
+  if (isPdfReaderTab(tab)) return false;
+  return looksLikePdfUrl(tab.url) || knownPdfTabs.has(tab.id);
+}
+
+/** Best-effort recovery of the original PDF URL from a viewer tab. */
+function pdfUrlForTab(tab) {
+  if (!tab || !tab.url) return '';
+  const direct =
+    looksLikePdfUrl(tab.url) &&
+    !tab.url.startsWith(CHROME_PDF_VIEWER) &&
+    !/^(?:chrome|edge):\/\/pdf-viewer\//i.test(tab.url);
+  if (direct) return tab.url;
+
+  try {
+    const parsed = new URL(tab.url);
+    const candidates = [];
+    for (const key of ['file', 'url', 'src']) {
+      const value = parsed.searchParams.get(key);
+      if (value) candidates.push(value);
+    }
+    const hash = parsed.hash.replace(/^#/, '');
+    if (hash) {
+      const hashed = new URLSearchParams(hash);
+      for (const key of ['file', 'url', 'src']) {
+        const value = hashed.get(key);
+        if (value) candidates.push(value);
+      }
+    }
+    for (let value of candidates) {
+      if (/^(?:https?|file)%3A/i.test(value)) {
+        try {
+          value = decodeURIComponent(value);
+        } catch (_) {
+          /* keep the raw value */
+        }
+      }
+      if (/^(?:https?|file):/i.test(value)) return value;
+    }
+  } catch (_) {
+    // Not a parseable URL.
+  }
+  return '';
 }
 
 function computedFont() {
@@ -413,6 +472,112 @@ async function setWaspBadge(tabId, on) {
   }
 }
 
+/** Add the floating WaspLine button to a PDF shown in the browser viewer. */
+async function injectPdfOverlay(tabId) {
+  if (!isTrue(S.pdfOverlayButton)) return;
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: ['js/pdf-overlay.js']
+    });
+  } catch (_) {
+    // The built-in viewer itself is a protected page; it still gets the badge.
+  }
+}
+
+/**
+ * Browser PDF viewers replace their document shortly after the tab reports
+ * "complete", which throws away an early injection. Retry a few times; the
+ * overlay script is idempotent, so extra runs are cheap.
+ */
+function schedulePdfOverlay(tabId) {
+  if (!isTrue(S.pdfOverlayButton)) return;
+  injectPdfOverlay(tabId);
+  setTimeout(() => injectPdfOverlay(tabId), 700);
+  setTimeout(() => injectPdfOverlay(tabId), 1800);
+}
+
+async function removePdfOverlays() {
+  let tabs = [];
+  try {
+    tabs = await chrome.tabs.query({});
+  } catch (_) {
+    return;
+  }
+  for (const tab of tabs) {
+    if (!isDefaultPdfTab(tab)) continue;
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => {
+          const node = document.getElementById('dp-wasp-pdf-button');
+          if (node) node.remove();
+        }
+      });
+    } catch (_) {
+      // ignore
+    }
+  }
+}
+
+async function syncPdfOverlaySetting() {
+  if (isTrue(S.pdfOverlayButton)) {
+    let tabs = [];
+    try {
+      tabs = await chrome.tabs.query({});
+    } catch (_) {
+      return;
+    }
+    for (const tab of tabs) {
+      if (isDefaultPdfTab(tab)) schedulePdfOverlay(tab.id);
+    }
+    return;
+  }
+  await removePdfOverlays();
+}
+
+async function updateTabAffordance(tab) {
+  if (!tab || !tab.id) return;
+  const key = tabKey(tab);
+  await updateAction(tab.id, cloakedTabs.has(key));
+
+  if (isPdfReaderTab(tab)) {
+    try {
+      await chrome.action.setBadgeText({ tabId: tab.id, text: 'W' });
+      await chrome.action.setBadgeBackgroundColor({
+        tabId: tab.id,
+        color: WASP_BADGE_COLOR
+      });
+      await chrome.action.setTitle({
+        tabId: tab.id,
+        title: 'Toggle WaspLine in this PDF reader'
+      });
+    } catch (_) {
+      // ignore
+    }
+    return;
+  }
+
+  if (isDefaultPdfTab(tab)) {
+    try {
+      await chrome.action.setBadgeText({ tabId: tab.id, text: 'PDF' });
+      await chrome.action.setBadgeBackgroundColor({
+        tabId: tab.id,
+        color: '#1a73e8'
+      });
+      await chrome.action.setTitle({
+        tabId: tab.id,
+        title: 'Open this PDF in the WaspLine reader'
+      });
+    } catch (_) {
+      // ignore
+    }
+    return;
+  }
+
+  await setWaspBadge(tab.id, wasplineTabs.has(key) && isTrue(S.wpEnable));
+}
+
 async function refreshAllIcons() {
   let tabs = [];
   try {
@@ -421,10 +586,16 @@ async function refreshAllIcons() {
     return;
   }
   for (const tab of tabs) {
-    if (!tab.id || isRestrictedUrl(tab.url)) continue;
-    const key = tabKey(tab);
-    await updateAction(tab.id, cloakedTabs.has(key));
-    await setWaspBadge(tab.id, wasplineTabs.has(key) && isTrue(S.wpEnable));
+    if (!tab.id) continue;
+    if (
+      isRestrictedUrl(tab.url) &&
+      !isPdfReaderTab(tab) &&
+      !isDefaultPdfTab(tab)
+    ) {
+      continue;
+    }
+    await updateTabAffordance(tab);
+    if (isDefaultPdfTab(tab)) schedulePdfOverlay(tab.id);
   }
 }
 
@@ -729,12 +900,8 @@ const pdfRedirecting = new Map();
 const pdfBypassTabs = new Set();
 
 function maybeRedirectPdf(details) {
-  if (!isTrue(S.pdfAutoOpen)) return;
   if (details.tabId < 0 || details.type !== 'main_frame') return;
   if (details.url.startsWith(chrome.runtime.getURL('pdf-reader.html'))) return;
-  if (pdfBypassTabs.has(details.tabId)) return;
-  if (isPdfException(details.url)) return;
-  if (pdfRedirecting.get(details.tabId) === details.url) return;
 
   const headers = details.responseHeaders || [];
   const contentType = headers.find(
@@ -744,16 +911,31 @@ function maybeRedirectPdf(details) {
     (h) => h.name.toLowerCase() === 'content-disposition'
   );
   const ct = (contentType && contentType.value) || '';
-  const looksLikePdfUrl = /\.pdf(?:[?#]|$)/i.test(details.url);
+  const looksLikePdf = /\.pdf(?:[?#]|$)/i.test(details.url);
   const isPdf =
     /application\/(?:x-)?pdf/i.test(ct) ||
-    (!ct && looksLikePdfUrl) ||
-    (/application\/octet-stream/i.test(ct) && looksLikePdfUrl);
-  if (!isPdf) return;
+    (!ct && looksLikePdf) ||
+    (/application\/octet-stream/i.test(ct) && looksLikePdf);
+  if (!isPdf) {
+    knownPdfTabs.delete(details.tabId);
+    return;
+  }
 
   if (isTrue(S.pdfSkipAttachments)) {
-    if (disposition && /attachment/i.test(disposition.value || '')) return;
+    if (disposition && /attachment/i.test(disposition.value || '')) {
+      knownPdfTabs.delete(details.tabId);
+      return;
+    }
   }
+
+  // Remember header-detected PDFs even when auto-open is off. The floating
+  // WaspLine button uses this to appear on PDFs whose URL has no .pdf suffix.
+  knownPdfTabs.add(details.tabId);
+
+  if (!isTrue(S.pdfAutoOpen)) return;
+  if (pdfBypassTabs.has(details.tabId)) return;
+  if (isPdfException(details.url)) return;
+  if (pdfRedirecting.get(details.tabId) === details.url) return;
 
   pdfRedirecting.set(details.tabId, details.url);
   setTimeout(() => {
@@ -782,6 +964,7 @@ chrome.webRequest.onHeadersReceived.addListener(
 
 async function openPdfReader(url, tab) {
   if (!url) return;
+  if (!/^(?:https?|file):/i.test(url)) return;
   const reader = chrome.runtime.getURL(
     'pdf-reader.html?file=' + encodeURIComponent(url)
   );
@@ -954,6 +1137,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (!tab || !tab.id) return;
 
   if (changeInfo.status === 'loading') {
+    if (!looksLikePdfUrl(tab.url)) knownPdfTabs.delete(tabId);
     const key = tabKey(tab);
     const on = enabled(tab);
     await updateAction(tabId, on);
@@ -1005,6 +1189,18 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     ) {
       await wpApply(tab.id);
     }
+    await updateTabAffordance(tab);
+    if (isDefaultPdfTab(tab)) schedulePdfOverlay(tab.id);
+  }
+});
+
+chrome.tabs.onActivated.addListener(async ({ tabId }) => {
+  await ensureReady();
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab || !tab.id) return;
+  if (isPdfReaderTab(tab) || isDefaultPdfTab(tab)) {
+    await updateTabAffordance(tab);
+    if (isDefaultPdfTab(tab)) schedulePdfOverlay(tab.id);
   }
 });
 
@@ -1014,6 +1210,7 @@ chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
   uncloakedTabs.delete(key);
   wasplineTabs.delete(key);
   wasplineOffTabs.delete(key);
+  knownPdfTabs.delete(tabId);
   pdfRedirecting.delete(tabId);
   pdfBypassTabs.delete(tabId);
   await saveTabState();
@@ -1021,6 +1218,17 @@ chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
 
 chrome.action.onClicked.addListener(async (tab) => {
   await ensureReady();
+  if (!tab) return;
+  if (isPdfReaderTab(tab)) {
+    await sendPdfCommand(tab.id, 'toggle-waspline');
+    return;
+  }
+  if (isDefaultPdfTab(tab)) {
+    const url = pdfUrlForTab(tab);
+    if (url) await openPdfReader(url, tab);
+    else await chrome.tabs.create({ url: chrome.runtime.getURL('pdf-reader.html') });
+    return;
+  }
   await dpHandle(tab);
 });
 
@@ -1079,9 +1287,12 @@ async function handleCommand(command) {
       chrome.runtime.openOptionsPage();
       break;
 
-    case 'open-pdf-reader':
-      chrome.tabs.create({ url: chrome.runtime.getURL('pdf-reader.html') });
+    case 'open-pdf-reader': {
+      const pdfUrl = pdfUrlForTab(tab);
+      if (pdfUrl) await openPdfReader(pdfUrl, tab);
+      else chrome.tabs.create({ url: chrome.runtime.getURL('pdf-reader.html') });
       break;
+    }
 
     case 'pdf-layout-text':
       if (reader) await sendPdfCommand(tab.id, 'layout-text');
@@ -1135,6 +1346,7 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local') return;
   await loadSettings();
   if (changes.pdfAutoOpen || changes.pdfExceptions) await updatePdfRules();
+  if (changes.pdfOverlayButton) await syncPdfOverlaySetting();
   if (changes.iconType || changes.iconTitle || changes.showIcon) {
     await refreshAllIcons();
   }

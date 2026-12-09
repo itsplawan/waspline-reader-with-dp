@@ -57,7 +57,8 @@ var DEFAULT_SETTINGS = {
   pdfDefaultView: 'layout',
   pdfDark: 'false',
   pdfSkipAttachments: 'true',
-  pdfExceptions: ''
+  pdfExceptions: '',
+  pdfOverlayButton: 'true'
 };
 
 var settings = {};
@@ -86,7 +87,8 @@ var CHECKBOXES = [
   'wpIncludeHeadings',
   'pdfAutoOpen',
   'pdfDark',
-  'pdfSkipAttachments'
+  'pdfSkipAttachments',
+  'pdfOverlayButton'
 ];
 
 var ELEMENTS = [
@@ -207,7 +209,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   $(
-    '#enable, #enableToggle, #enableStickiness, #disableFavicons, #hidePageTitles, #showUnderline, #collapseimage, #removeBold, #showContext, #showIcon, #showUpdateNotifications, #wpEnable, #wpFollowCloak, #wpUseDpText, #wpAutoContrast, #wpIncludeHeadings, #pdfAutoOpen, #pdfDark, #pdfSkipAttachments'
+    '#enable, #enableToggle, #enableStickiness, #disableFavicons, #hidePageTitles, #showUnderline, #collapseimage, #removeBold, #showContext, #showIcon, #showUpdateNotifications, #wpEnable, #wpFollowCloak, #wpUseDpText, #wpAutoContrast, #wpIncludeHeadings, #pdfAutoOpen, #pdfDark, #pdfSkipAttachments, #pdfOverlayButton'
   ).click(saveOptions);
 
   $('#iconTitle, #customcss').blur(saveOptions);

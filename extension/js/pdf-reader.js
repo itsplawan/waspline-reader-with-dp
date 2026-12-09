@@ -233,23 +233,6 @@ function lighten(c, amount) {
 	return mixColor(c, { r: 255, g: 255, b: 255 }, amount);
 }
 
-/** WCAG relative luminance, 0 (black) .. 1 (white). */
-function luminance(c) {
-	const f = (v) => {
-		v /= 255;
-		return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-	};
-	return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
-}
-
-/** Normalise arbitrary colour input to a bare 6-digit hex string. */
-function normalizeHex(input, fallback) {
-	const c = parseColor(input, null);
-	if (!c) return fallback;
-	const h = (n) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, "0");
-	return h(c.r) + h(c.g) + h(c.b);
-}
-
 /**
  * Build the WaspLine palette for a given background.
  * When the effective background is dark (or invert is on) and auto-contrast is
@@ -294,10 +277,12 @@ function lineGradient(dir, pal, fade, active) {
 	return `linear-gradient(${dir}deg, ${cssRgb(active)} 0%, ${cssRgb(pal.base)} ${fade}%)`;
 }
 
-/** Was the effective reading background dark for the text view? */
+/**
+ * Was the reading paper dark? The text view now uses the viewer's own paper
+ * colour, which only inverts when the reader's Invert toggle is on.
+ */
 function readerIsDark() {
-	const bg = parseColor(settings.s_bg, { r: 255, g: 255, b: 255 });
-	return state.dark || luminance(bg) < 0.45;
+	return state.dark;
 }
 
 // ===========================================================================
@@ -306,19 +291,6 @@ function readerIsDark() {
 function applyTheme() {
 	const root = document.documentElement;
 	document.body.classList.toggle("dark", state.dark);
-
-	if (!state.dark) {
-		root.style.setProperty("--dp-bg", "#" + normalizeHex(settings.s_bg, "ffffff"));
-		root.style.setProperty("--dp-text", "#" + normalizeHex(settings.s_text, "000000"));
-		root.style.setProperty("--dp-link", "#" + normalizeHex(settings.s_link, "000099"));
-		root.style.setProperty("--dp-table", "#" + normalizeHex(settings.s_table, "cccccc"));
-	} else {
-		// Let the body.dark palette take over.
-		root.style.removeProperty("--dp-bg");
-		root.style.removeProperty("--dp-text");
-		root.style.removeProperty("--dp-link");
-		root.style.removeProperty("--dp-table");
-	}
 
 	const family =
 		settings.font === "-Custom-" && settings.customfont

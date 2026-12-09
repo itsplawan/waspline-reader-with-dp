@@ -81,6 +81,7 @@ async function main() {
     pdfSkipAttachments: "true",
     pdfExceptions: "",
     pdfDefaultView: "layout",
+    pdfOverlayButton: "true",
   };
   await options.evaluate(
     optionsCtx,
@@ -428,6 +429,91 @@ async function main() {
   );
 
   // ---------------------------------------------------------------------
+  // 4b. PDF kept in the browser's own viewer
+  // ---------------------------------------------------------------------
+  await options.evaluate(
+    optionsCtx,
+    `new Promise((r) => chrome.storage.local.set({ pdfAutoOpen: "false" }, r))`,
+    true
+  );
+  await sleep(600);
+  await tab.send("Page.navigate", { url: absoluteUrl("/sample.pdf") });
+  await tab.send("Page.bringToFront");
+
+  const overlay = await waitFor(async () => {
+    const ctx = defaultContext(tab);
+    if (!ctx) return null;
+    try {
+      return await tab.evaluate(
+        ctx.id,
+        `(() => {
+          const b = document.getElementById("dp-wasp-pdf-button");
+          if (!b) return null;
+          const r = b.getBoundingClientRect();
+          return {
+            text: b.textContent,
+            visible: r.width > 0 && r.height > 0,
+            right: Math.round(innerWidth - r.right),
+            bottom: Math.round(innerHeight - r.bottom)
+          };
+        })()`
+      );
+    } catch {
+      return null;
+    }
+  }, 15000);
+  check(
+    "Browser PDF shows the floating WaspLine button",
+    Boolean(overlay && overlay.visible && /WaspLine/.test(overlay.text)),
+    overlay
+  );
+
+  const viewerTab = await options.evaluate(
+    optionsCtx,
+    `new Promise((r) =>
+      chrome.tabs.query({}, (list) => {
+        const t = list.find((x) => x.url === ${JSON.stringify(
+          absoluteUrl("/sample.pdf")
+        )});
+        r(t ? { id: t.id } : null);
+      })
+    )`,
+    true
+  );
+  const badge = viewerTab
+    ? await options.evaluate(
+        optionsCtx,
+        `new Promise((r) => chrome.action.getBadgeText({ tabId: ${viewerTab.id} }, r))`,
+        true
+      )
+    : null;
+  check("Browser PDF tab gets a PDF action badge", badge === "PDF", {
+    viewerTab,
+    badge,
+  });
+
+  const overlayCtx = defaultContext(tab);
+  await tab.evaluate(
+    overlayCtx.id,
+    `document.getElementById("dp-wasp-pdf-button").click()`
+  );
+  const readerUrl = await waitFor(async () => {
+    const ctx = defaultContext(tab);
+    if (!ctx) return null;
+    try {
+      const href = await tab.evaluate(ctx.id, "location.href");
+      return /pdf-reader\.html\?file=/.test(href) ? href : null;
+    } catch {
+      return null;
+    }
+  }, 15000);
+  check(
+    "WaspLine button opens the browser PDF in the reader",
+    Boolean(readerUrl && /sample\.pdf/.test(decodeURIComponent(readerUrl))),
+    readerUrl
+  );
+
+  // ---------------------------------------------------------------------
   // 5. Diagnostics
   // ---------------------------------------------------------------------
   await options.evaluate(
@@ -451,7 +537,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+main()
+  .then(() => process.exit(process.exitCode || 0))
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });

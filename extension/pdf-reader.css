@@ -1,8 +1,9 @@
 /* ============================================================================
    WaspLine PDF Reader — styles
-   Theme colours are driven by DP settings applied as CSS variables on <html>
-   (--dp-bg, --dp-text, --dp-link, --dp-table, --dp-font, --dp-fontsize).
-   Dark / inverted reading is driven by the body.dark class.
+   The chrome mirrors the browser's built-in PDF viewer: a dark page backdrop
+   with a compact light-or-dark toolbar and white paper. Reading colours are
+   still driven by DP settings (--dp-font, --dp-fontsize) and the body.dark
+   class, but the surrounding chrome no longer follows the DP page theme.
    ============================================================================ */
 
 /* ---------- Reset & theme variables ---------- */
@@ -13,42 +14,68 @@
 [hidden] { display: none !important; }
 
 :root {
-	/* DP reader theme (overridden at runtime from chrome.storage.local) */
-	--dp-bg: #ffffff;
-	--dp-text: #000000;
-	--dp-link: #000099;
-	--dp-table: #cccccc;
+	/* DP reading font (the clean-text view keeps the user's DP typeface) */
 	--dp-font: Arial, Helvetica, sans-serif;
 	--dp-fontsize: 12px;
 
-	/* Reader chrome derived from the DP theme */
-	--reader-bg: var(--dp-bg);
-	--reader-text: var(--dp-text);
-	--reader-border: var(--dp-table);
-	--reader-surface: var(--dp-bg);
-	--reader-hover: rgba(0, 0, 0, .06);
-	--accent: #2f6fed;
+	/* Native PDF viewer chrome: dark backdrop, light toolbar. */
+	--viewer-bg: #525659;
+	--toolbar-bg: #f1f3f4;
+	--toolbar-text: #202124;
+	--toolbar-border: rgba(0, 0, 0, .16);
+	--toolbar-hover: rgba(0, 0, 0, .08);
+	--toolbar-active: rgba(0, 0, 0, .14);
+	--accent: #1a73e8;
 	--accent-text: #ffffff;
-	--canvas-filter: none;
+	--accent-soft: rgba(26, 115, 232, .14);
+	--accent-soft-text: #0b57d0;
 	--page-bg: #ffffff;
-	--page-shadow: 0 2px 12px rgba(0, 0, 0, .18);
-	--toolbar-shadow: 0 1px 4px rgba(0, 0, 0, .12);
+	--page-text: #202124;
+	--page-border: rgba(0, 0, 0, .12);
+	--page-link: #0b57d0;
+	--page-shadow: 0 0 0 1px rgba(0, 0, 0, .14), 0 2px 16px rgba(0, 0, 0, .38);
+	--panel-bg: #3c4043;
+	--panel-text: #e8eaed;
+	--panel-border: rgba(255, 255, 255, .16);
+	--canvas-filter: none;
+	--toolbar-shadow: 0 1px 4px rgba(0, 0, 0, .28);
 }
 
-/* Dark / inverted reading theme */
+@media (prefers-color-scheme: dark) {
+	:root {
+		--toolbar-bg: #323639;
+		--toolbar-text: #e8eaed;
+		--toolbar-border: rgba(255, 255, 255, .16);
+		--toolbar-hover: rgba(255, 255, 255, .10);
+		--toolbar-active: rgba(255, 255, 255, .16);
+		--accent: #8ab4f8;
+		--accent-text: #202124;
+		--accent-soft: rgba(138, 180, 248, .18);
+		--accent-soft-text: #8ab4f8;
+		--toolbar-shadow: 0 1px 4px rgba(0, 0, 0, .55);
+	}
+}
+
+/* Inverted reading darkens the paper and the toolbar, matching the browser's
+   own dark PDF viewer, while keeping the backdrop unchanged. */
 body.dark {
-	--reader-bg: #17181a;
-	--reader-text: #e8eaed;
-	--reader-border: #3a3d42;
-	--reader-surface: #202225;
-	--reader-hover: rgba(255, 255, 255, .09);
-	--accent: #6ea8ff;
-	--accent-text: #10151c;
-	--dp-link: #6ea8ff;
-	--canvas-filter: invert(0.92) hue-rotate(180deg);
+	--toolbar-bg: #323639;
+	--toolbar-text: #e8eaed;
+	--toolbar-border: rgba(255, 255, 255, .16);
+	--toolbar-hover: rgba(255, 255, 255, .10);
+	--toolbar-active: rgba(255, 255, 255, .16);
+	--accent: #8ab4f8;
+	--accent-text: #202124;
+	--accent-soft: rgba(138, 180, 248, .18);
+	--accent-soft-text: #8ab4f8;
+	--toolbar-shadow: 0 1px 4px rgba(0, 0, 0, .55);
 	--page-bg: #1e2023;
-	--page-shadow: 0 2px 12px rgba(0, 0, 0, .7);
-	--toolbar-shadow: 0 1px 6px rgba(0, 0, 0, .55);
+	--page-text: #e8eaed;
+	--page-border: rgba(255, 255, 255, .14);
+	--page-link: #8ab4f8;
+	--canvas-filter: invert(0.92) hue-rotate(180deg);
+	--page-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 2px 16px rgba(0, 0, 0, .7);
+	--panel-bg: #2b2e31;
 }
 
 html, body { margin: 0; padding: 0; }
@@ -57,8 +84,8 @@ html { height: 100%; }
 
 body {
 	min-height: 100%;
-	background: var(--reader-bg);
-	color: var(--reader-text);
+	background: var(--viewer-bg);
+	color: var(--panel-text);
 	font-family: var(--dp-font, Arial, sans-serif);
 	font-size: var(--dp-fontsize, 12px);
 	-webkit-font-smoothing: antialiased;
@@ -88,27 +115,27 @@ body {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px 10px;
-	padding: 8px 14px;
-	background: var(--reader-surface);
-	color: var(--reader-text);
-	border-bottom: 1px solid var(--reader-border);
+	gap: 2px 8px;
+	padding: 5px 10px;
+	background: var(--toolbar-bg);
+	color: var(--toolbar-text);
+	border-bottom: 1px solid var(--toolbar-border);
 	box-shadow: var(--toolbar-shadow);
 }
 
 .tb-brand {
 	display: flex;
 	align-items: center;
-	gap: 7px;
-	font-weight: 700;
-	letter-spacing: .2px;
-	margin-right: 4px;
+	gap: 6px;
+	font-weight: 600;
+	letter-spacing: .1px;
+	margin-right: 6px;
 	white-space: nowrap;
 	user-select: none;
 }
 
 .tb-brand-mark {
-	font-size: 20px;
+	font-size: 19px;
 	line-height: 1;
 	color: var(--accent);
 }
@@ -118,16 +145,16 @@ body {
 .tb-group {
 	display: flex;
 	align-items: center;
-	gap: 4px;
-	padding: 2px;
-	border-radius: 8px;
+	gap: 2px;
+	padding: 1px;
+	border-radius: 6px;
 }
 
 .tb-right { margin-left: auto; }
 
 .seg {
 	gap: 0;
-	border: 1px solid var(--reader-border);
+	border: 1px solid var(--toolbar-border);
 	overflow: hidden;
 	padding: 0;
 }
@@ -138,80 +165,105 @@ body {
 	-webkit-appearance: none;
 	font: inherit;
 	line-height: 1.2;
-	color: var(--reader-text);
+	color: var(--toolbar-text);
 	background: transparent;
-	border: 1px solid var(--reader-border);
-	border-radius: 6px;
-	padding: 5px 10px;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	padding: 6px 10px;
 	cursor: pointer;
 	white-space: nowrap;
 	text-decoration: none;
-	transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+	transition: background-color .12s ease, color .12s ease;
 }
 
-.btn:hover { background: var(--reader-hover); }
+.btn:hover { background: var(--toolbar-hover); }
 
-.btn:active { transform: translateY(1px); }
+.btn:active { background: var(--toolbar-active); }
 
 .btn.icon {
-	min-width: 30px;
-	padding: 4px 8px;
+	min-width: 32px;
+	padding: 5px 8px;
 	font-size: 16px;
 	text-align: center;
 }
 
 .btn.primary {
 	background: var(--accent);
-	border-color: var(--accent);
+	border-color: transparent;
 	color: var(--accent-text);
 	font-weight: 600;
 }
 
-.btn.primary:hover { filter: brightness(1.08); }
+.btn.primary:hover { filter: brightness(1.06); }
 
 .btn.link {
 	border-color: transparent;
-	color: var(--dp-link, var(--accent));
+	color: var(--page-link, var(--accent));
 	text-decoration: underline;
 	padding-left: 6px;
 	padding-right: 6px;
 }
 
+/* The toolbar link should read like viewer chrome, not a blue web link. */
+.toolbar .btn.link {
+	color: var(--toolbar-text);
+	text-decoration: none;
+	opacity: .85;
+}
+
+.toolbar .btn.link:hover {
+	color: var(--accent);
+	background: var(--toolbar-hover);
+	opacity: 1;
+	text-decoration: underline;
+}
+
 .btn.toggle[aria-pressed="true"] {
-	background: var(--accent);
-	border-color: var(--accent);
-	color: var(--accent-text);
+	background: var(--accent-soft);
+	border-color: transparent;
+	color: var(--accent-soft-text);
 	font-weight: 600;
+}
+
+/* WaspLine keeps its signature gradient when it is switched on. */
+.btn.wasp[aria-pressed="true"] {
+	background: linear-gradient(100deg, #1a73e8 0%, #8e44e8 52%, #d93025 100%);
+	border-color: transparent;
+	color: #fff;
+	font-weight: 600;
+	text-shadow: 0 1px 1px rgba(0, 0, 0, .3);
 }
 
 .seg-btn {
 	border: 0;
 	border-radius: 0;
-	padding: 5px 12px;
+	padding: 6px 12px;
 }
 
-.seg-btn + .seg-btn { border-left: 1px solid var(--reader-border); }
+.seg-btn + .seg-btn { border-left: 1px solid var(--toolbar-border); }
 
 .seg-btn[aria-pressed="true"] {
-	background: var(--accent);
-	color: var(--accent-text);
+	background: var(--accent-soft);
+	color: var(--accent-soft-text);
 	font-weight: 600;
 }
 
 .page-input {
-	width: 56px;
+	width: 52px;
 	padding: 4px 6px;
 	font: inherit;
-	color: var(--reader-text);
-	background: var(--reader-bg);
-	border: 1px solid var(--reader-border);
-	border-radius: 6px;
+	color: var(--toolbar-text);
+	background: transparent;
+	border: 1px solid var(--toolbar-border);
+	border-radius: 4px;
 	text-align: center;
 }
 
+.page-input:focus-visible { outline-offset: 0; }
+
 .page-count, .zoom-level {
 	font-variant-numeric: tabular-nums;
-	opacity: .85;
+	opacity: .8;
 	min-width: 34px;
 	display: inline-block;
 	text-align: center;
@@ -222,7 +274,7 @@ body {
 	flex: 1 1 100%;
 	min-height: 0;
 	font-size: 11px;
-	opacity: .8;
+	opacity: .75;
 	line-height: 1.3;
 }
 
@@ -253,7 +305,7 @@ body {
 	--scale-round-y: 1px;
 	position: relative;
 	margin: 0 auto 24px;
-	background: white;
+	background: var(--page-bg);
 	box-shadow: var(--page-shadow);
 	contain: layout paint style;
 }
@@ -305,13 +357,17 @@ body {
 }
 
 /* ---------- Text (clean reading) view ---------- */
+/* A single paper column floating on the dark viewer backdrop. */
 .text-view {
-	max-width: 46rem;
-	margin: 0 auto;
-	padding: 8px 6px 40px;
+	max-width: 52rem;
+	margin: 26px auto 60px;
+	padding: 46px 52px 54px;
+	background: var(--page-bg);
+	color: var(--page-text);
 	font-family: var(--dp-font, Arial, sans-serif);
-	color: var(--reader-text);
-	line-height: 1.65;
+	line-height: 1.68;
+	box-shadow: var(--page-shadow);
+	border-radius: 2px;
 }
 
 .pdf-text-page {
@@ -324,10 +380,11 @@ body {
 	align-items: center;
 	gap: 10px;
 	margin: 10px 0 16px;
-	font-size: 11px;
-	letter-spacing: .12em;
+	font-size: 10px;
+	letter-spacing: .14em;
 	text-transform: uppercase;
-	opacity: .6;
+	color: var(--page-text);
+	opacity: .55;
 	user-select: none;
 }
 
@@ -336,12 +393,12 @@ body {
 	content: "";
 	flex: 1;
 	height: 1px;
-	background: var(--reader-border);
+	background: var(--page-border);
 }
 
 .pdf-page-break {
 	border: 0;
-	border-top: 1px dashed var(--reader-border);
+	border-top: 1px dashed var(--page-border);
 	margin: 0 0 26px;
 	opacity: .7;
 }
@@ -370,24 +427,25 @@ body {
 	max-width: 100%;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+	color: var(--page-text);
 	background-repeat: no-repeat;
 	background-size: 100% 100%;
 }
 
 .pdf-text-body a,
-.text-view a { color: var(--dp-link, var(--accent)); }
+.text-view a { color: var(--page-link); }
 
 /* Selection must stay visible under background-clip:text */
 .pdf-line::selection,
 .text-view ::selection {
-	background: rgba(47, 111, 237, .35);
+	background: rgba(26, 115, 232, .32);
 	-webkit-text-fill-color: #000;
 	color: #000;
 }
 
 body.dark .pdf-line::selection,
 body.dark .text-view ::selection {
-	background: rgba(110, 168, 255, .45);
+	background: rgba(138, 180, 248, .45);
 	-webkit-text-fill-color: #fff;
 	color: #fff;
 }
@@ -401,27 +459,29 @@ body.dark .text-view ::selection {
 	padding: 24px;
 }
 
+/* Native viewers show a compact dialog on the dark backdrop, not a white card. */
 .empty-card {
 	text-align: center;
 	max-width: 460px;
-	padding: 30px 28px;
-	background: var(--reader-surface);
-	border: 1px solid var(--reader-border);
-	border-radius: 14px;
-	box-shadow: var(--page-shadow);
+	padding: 26px 28px;
+	background: var(--panel-bg);
+	color: var(--panel-text);
+	border: 1px solid var(--panel-border);
+	border-radius: 8px;
+	box-shadow: 0 6px 28px rgba(0, 0, 0, .45);
 }
 
 .empty-logo {
-	font-size: 42px;
+	font-size: 40px;
 	line-height: 1;
-	color: var(--accent);
+	color: #8ab4f8;
 	margin-bottom: 6px;
 }
 
 .empty-card h1 {
-	font-size: 20px;
+	font-size: 19px;
 	margin: 0 0 8px;
-	font-weight: 700;
+	font-weight: 600;
 }
 
 .empty-card p { margin: 0 0 16px; line-height: 1.5; }
@@ -433,6 +493,12 @@ body.dark .text-view ::selection {
 	flex-wrap: wrap;
 	margin-bottom: 14px;
 }
+
+.empty-card .btn { color: var(--panel-text); }
+
+.empty-card .btn.primary { color: var(--accent-text); }
+
+.empty-card .btn.link { color: #8ab4f8; }
 
 .hint { font-size: 12px; opacity: .7; margin: 0 !important; }
 
@@ -454,14 +520,14 @@ body.dark .text-view ::selection {
 	align-items: center;
 	gap: 12px;
 	padding: 60px 20px;
-	color: var(--reader-text);
+	color: var(--panel-text);
 	opacity: .9;
 }
 
 .spinner {
 	width: 30px;
 	height: 30px;
-	border: 3px solid var(--reader-border);
+	border: 3px solid rgba(255, 255, 255, .18);
 	border-top-color: var(--accent);
 	border-radius: 50%;
 	animation: wl-spin .8s linear infinite;
@@ -486,10 +552,10 @@ body.dark .text-view ::selection {
 }
 
 .drop-card {
-	background: var(--reader-surface);
-	color: var(--reader-text);
+	background: var(--panel-bg);
+	color: var(--panel-text);
 	border: 2px dashed var(--accent);
-	border-radius: 14px;
+	border-radius: 10px;
 	padding: 34px 44px;
 	font-size: 18px;
 	font-weight: 600;
@@ -552,6 +618,3 @@ body.dark .text-view ::selection {
 
 .textLayer ::selection { background: rgba(0, 0, 255, 0.25); color: transparent; }
 .textLayer br::selection { background: transparent; }
-
-/* Keep the inverted canvas from bleeding the filter onto the text overlay */
-body.dark .pdf-page { background: var(--page-bg); }
