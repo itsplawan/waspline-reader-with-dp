@@ -315,6 +315,10 @@
     out.mode = (s.mode === 'fast') ? 'fast' : 'full';
     out.autoContrast = !(s.autoContrast === false || s.autoContrast === 0 || s.autoContrast === 'false');
     out.includeHeadings = (s.includeHeadings === true || s.includeHeadings === 1 || s.includeHeadings === 'true');
+    // Optional scope. Embedders (e.g. the Obsidian plugin) pass the container
+    // that holds the document so the effect never touches surrounding app UI.
+    // Browsers omit it and keep the default document-wide behaviour.
+    out.root = (s.root && typeof s.root.querySelectorAll === 'function') ? s.root : null;
     return out;
   }
 
@@ -373,7 +377,7 @@
    * deduplicated (the inner block wins) and hidden/empty blocks removed.
    */
   function collectReadableBlocks(s) {
-    var body = document.body || document.documentElement;
+    var body = s.root || document.body || document.documentElement;
     if (!body) return [];
 
     var selector = s.includeHeadings

@@ -1,0 +1,12 @@
+{
+  "name": "waspline-obsidian",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Obsidian build of WaspLine Reader.",
+  "scripts": {
+    "build": "node ../scripts/build-obsidian.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
