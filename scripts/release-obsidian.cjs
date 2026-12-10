@@ -34,19 +34,29 @@ const ASSETS = [
 
 function gitToken() {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
+  // Ask for this account explicitly, and never prompt: the machine has more
+  // than one git login, and a stray prompt blocks an unattended release.
+  const account = process.env.WASPLINE_GITHUB_USER || "itsplawan";
+  const quiet = { GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" };
   try {
-    const out = execFileSync("git", ["credential", "fill"], {
-      input: "host=github.com\nprotocol=https\n\n",
-      encoding: "utf8"
-    });
+    const out = execFileSync(
+      "git",
+      ["-c", "credential.interactive=false", "credential", "fill"],
+      {
+        input: `protocol=https\nhost=github.com\nusername=${account}\n\n`,
+        encoding: "utf8",
+        env: { ...process.env, ...quiet }
+      }
+    );
     const m = /^password=(.+)$/m.exec(out);
     if (m) return m[1].trim();
   } catch {
     // fall through
   }
   throw new Error(
-    "No GitHub token found. Set GITHUB_TOKEN, or sign in once so that\n" +
-      "`git credential fill` has a stored github.com password."
+    `No stored token for github.com/${account}.\n` +
+      `Sign in once with:  git credential fill   (host=github.com, username=${account})\n` +
+      "or set GITHUB_TOKEN."
   );
 }
 
@@ -111,7 +121,10 @@ function syncMirror(files, token, version) {
 
   let cloned = true;
   try {
-    execFileSync("git", ["clone", "--depth", "1", authUrl, mirrorDir], { stdio: "ignore" });
+    execFileSync("git", ["clone", "--depth", "1", authUrl, mirrorDir], {
+      stdio: "ignore",
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" }
+    });
   } catch {
     cloned = false;
   }
@@ -156,7 +169,11 @@ function syncMirror(files, token, version) {
      "commit", "-m", `WaspLine Reader ${version}`],
     { cwd: mirrorDir, stdio: "inherit" }
   );
-  execFileSync("git", ["push", authUrl, "HEAD:main"], { cwd: mirrorDir, stdio: "inherit" });
+  execFileSync("git", ["push", authUrl, "HEAD:main"], {
+    cwd: mirrorDir,
+    stdio: "inherit",
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" }
+  });
   return true;
 }
 
