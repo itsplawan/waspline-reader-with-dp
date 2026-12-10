@@ -1,13 +1,10 @@
 /* WaspLine Reader — line-mode gradient.
-   Reading view is painted per visual line at runtime (see paintLineGradients):
-   each line gets one colour fading into the text colour across that line's own
-   width, alternating colour every two lines and side every line — the same
-   rhythm as the extension's PDF text view. The rules below supply the text
-   clipping and a per-block fallback for very long notes.
-
-   Live Preview keeps real per-line elements, so it alternates in pure CSS; its
-   ramps are measured against the row rather than the text, which is the one
-   approximation left. */
+   Both views are painted per visual line at runtime (see paintLineGradients and
+   paintEditorLines): each line gets one colour fading into the text colour
+   across that line's own width, alternating colour every two lines and side
+   every line — the same rhythm as the extension's PDF text view. The rules
+   below supply the text clipping and a fallback for lines that are not
+   measured (blank lines, and very long notes). */
 
 /* ---- Reading view (line mode) ---------------------------------------- */
 
@@ -58,7 +55,8 @@ body.waspline-line .markdown-preview-view .callout :is(p, li) {
 
 /* ---- Live Preview / source mode --------------------------------------
    A separate scope, so glyph mode can still tint the editor without fighting
-   the per-character spans in reading view. */
+   the per-character spans in reading view. Painted lines override this rule
+   inline; it stays as the backdrop for lines with no text to measure. */
 
 body.waspline-live .markdown-source-view.mod-cm6 .cm-line:not(.HyperMD-codeblock):not(.HyperMD-frontmatter) {
   background-image: linear-gradient(
@@ -93,5 +91,18 @@ body.waspline-live .markdown-source-view.mod-cm6 .cm-content > .cm-line:nth-chil
 }
 
 body.waspline-live .markdown-source-view.mod-cm6 .cm-line :is(code, .cm-inline-code, .cm-url, .cm-link, .cm-hmd-internal-link, .cm-tag, .cm-formatting) {
+  -webkit-text-fill-color: revert;
+}
+
+/* Headings stay plain unless asked for, and rendered blocks (tables, notes,
+   images) keep their own colours. */
+body.waspline-live:not(.waspline-headings) .markdown-source-view.mod-cm6 .cm-line.HyperMD-header {
+  background-image: none;
+  -webkit-text-fill-color: revert;
+}
+
+body.waspline-live .markdown-source-view.mod-cm6 .cm-line:has(.cm-embed-block),
+body.waspline-live .markdown-source-view.mod-cm6 .cm-line:has(.cm-table-widget) {
+  background-image: none;
   -webkit-text-fill-color: revert;
 }

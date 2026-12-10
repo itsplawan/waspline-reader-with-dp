@@ -12,9 +12,12 @@ export default class WaspLinePlugin extends Plugin {
     this.settings = mergeSettings(await this.loadData());
 
     // Line mode paints inline background layers on reading-view blocks, so it
-    // keeps a set of what it touched in order to undo it later.
+    // keeps a set of what it touched in order to undo it later. The editor
+    // keeps its own set, since its rows are recycled as it scrolls.
     this._wlPainted = new Set();
     this._wlPaintSig = null;
+    this._wlBlockSig = new WeakMap();
+    this._wlEditorPainted = new Set();
 
     this.addSettingTab(new WaspLineSettingTab(this.app, this));
 
@@ -33,14 +36,28 @@ export default class WaspLinePlugin extends Plugin {
     });
 
     const resurface = () => requestRefresh(this);
-    this.registerEvent(this.app.workspace.on("layout-change", resurface));
-    this.registerEvent(this.app.workspace.on("active-leaf-change", resurface));
-    this.registerEvent(this.app.workspace.on("file-open", resurface));
+    // A view that has just been opened or switched is still laying out when the
+    // first event arrives, so schedule one more pass after it settles.
+    const resurfaceSoon = () => {
+      requestRefresh(this);
+      window.clearTimeout(this._wlLate);
+      this._wlLate = window.setTimeout(resurface, 140);
+    };
+    this.registerEvent(this.app.workspace.on("layout-change", resurfaceSoon));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", resurfaceSoon));
+    this.registerEvent(this.app.workspace.on("file-open", resurfaceSoon));
 
-    this.app.workspace.onLayoutReady(resurface);
+    // The editor is virtualised too: CodeMirror recycles its line elements as
+    // the viewport moves, so scrolling and resizing have to repaint. The
+    // scrollers themselves are hooked once each view is painted.
+    this.registerDomEvent(window, "resize", resurface);
+
+    this.app.workspace.onLayoutReady(resurfaceSoon);
   }
 
   onunload() {
+    this._wlOff = true;
+    window.clearTimeout(this._wlLate);
     teardown(this);
   }
 

@@ -21,11 +21,16 @@ const NESTED_BLOCKS = new Set([
 // Containers whose text keeps its own styling.
 const SKIP_ANCESTORS = "pre, .callout, .markdown-embed, .popover, .math, .mermaid";
 
+// Editor lines that keep their own styling: code, frontmatter, and rendered
+// blocks such as tables and embedded notes.
+const EDITOR_SKIP = ".HyperMD-codeblock, .HyperMD-frontmatter, .cm-embed-block";
+
 let frame = 0;
 let warnedLong = false;
 
 /** Coalesce refreshes: many workspace events can fire in one tick. */
 export function requestRefresh(plugin) {
+  if (plugin._wlOff) return;
   // A timer rather than requestAnimationFrame: rAF is throttled when the
   // Obsidian window is minimised or hidden, which would leave a note unstyled.
   if (frame) clearTimeout(frame);
@@ -43,6 +48,27 @@ export function requestRefresh(plugin) {
 function fadePercent(size) {
   const s = Math.max(0, Math.min(100, Number(size) || 0));
   return Math.max(0, Math.min(200, (s / 50) * 100));
+}
+
+/**
+ * Repaint after scrolling.
+ *
+ * CodeMirror applies its viewport changes in its own measure cycle, which can
+ * run after a plain repaint and take the inline layers with it, so the editor
+ * is also queued through that cycle. The ordinary timer is kept as well:
+ * requestAnimationFrame — which drives the measure loop — is throttled for a
+ * hidden or minimised window.
+ */
+export function requestEditorPaint(plugin) {
+  for (const sv of document.querySelectorAll(".markdown-source-view.mod-cm6")) {
+    if (!sv.isConnected || !sv.offsetParent) continue;
+    const content = sv.querySelector(".cm-content");
+    const cm = content && content.cmTile && content.cmTile.view;
+    if (cm && typeof cm.requestMeasure === "function") {
+      cm.requestMeasure({ write: () => apply(plugin) });
+    }
+  }
+  requestRefresh(plugin);
 }
 
 export function apply(plugin) {
@@ -82,6 +108,10 @@ export function apply(plugin) {
   // extension's PDF text view.
   if (lineMode && inReading) paintLineGradients(plugin, s, fade, pal);
   else clearPainted(plugin);
+
+  // The editor is painted the same way: per visual row, measured.
+  if (s.enabled && inEditing) paintEditorLines(plugin, s, fade, pal);
+  else unpaintEditor(plugin);
 
   if (!s.enabled || s.mode !== "glyph" || !inReading) {
     W.reset();
@@ -162,7 +192,10 @@ function paintLineGradients(plugin, s, fade, pal) {
 
   const containers = [];
   for (const el of document.querySelectorAll(".markdown-preview-view")) {
-    if (el.isConnected) containers.push(el);
+    if (!el.isConnected) continue;
+    containers.push(el);
+    watchScroller(plugin, el, () => requestRefresh(plugin));
+    watchScroller(plugin, el.parentElement, () => requestRefresh(plugin));
   }
 
   // Anything that changes how a line is drawn invalidates every layer.
@@ -179,7 +212,9 @@ function paintLineGradients(plugin, s, fade, pal) {
   if (plugin._wlPaintSig !== sig) {
     unpaintAll(plugin);
     plugin._wlPaintSig = sig;
+    plugin._wlBlockSig = new WeakMap();
   }
+  const marks = plugin._wlBlockSig;
 
   const selector = s.includeHeadings ? `${BODY_BLOCKS}, ${HEADING_BLOCKS}` : BODY_BLOCKS;
 
@@ -210,6 +245,13 @@ function paintLineGradients(plugin, s, fade, pal) {
       for (const block of blocks) {
         if (block.closest(SKIP_ANCESTORS)) continue;
 
+        // Scrolling mounts new blocks, and Obsidian can also recycle a block's
+        // element for other content. Skip only what is already painted with
+        // this palette *and* still holds the same text.
+        const hash = textHash(block.textContent || "");
+        const mark = marks.get(block);
+        if (mark && mark.sig === sig && mark.hash === hash && block.isConnected) continue;
+
         const lines = measureLines(block);
         if (!lines.length) continue;
         total += lines.length;
@@ -217,6 +259,7 @@ function paintLineGradients(plugin, s, fade, pal) {
 
         measured.push({
           block,
+          hash,
           lines,
           phase: (base + offset) % 4,
           base: pal.base,
@@ -254,6 +297,7 @@ function paintLineGradients(plugin, s, fade, pal) {
     st.setProperty("background-size", sizes.join(", "));
     st.setProperty("background-position", positions.join(", "));
     st.setProperty("background-repeat", "no-repeat");
+    marks.set(item.block, { sig, hash: item.hash });
     plugin._wlPainted.add(item.block);
   }
 
@@ -341,6 +385,136 @@ function measureLines(block) {
   return lines;
 }
 
+/**
+ * Repaint when a scroller moves. Listeners are attached to the scrolling
+ * elements themselves: a `scroll` event is dispatched at its element and does
+ * not reach the document, so a delegated listener never fires.
+ */
+function watchScroller(plugin, el, handler) {
+  if (!el || el._wlWatched) return;
+  el._wlWatched = true;
+  plugin.registerDomEvent(el, "scroll", handler, { passive: true });
+}
+
+/**
+ * Live Preview and source mode.
+ *
+ * CodeMirror keeps one `.cm-line` per *source* line, and a long source line
+ * wraps into several visual rows. Styling the element therefore stretches a
+ * single gradient down the whole wrapped block — colour along one edge, plain
+ * at the other, identical on every row. Measuring the rows and painting one
+ * layer each gives the editor the same rhythm as Reading view.
+ *
+ * The row index comes from CodeMirror's own document coordinates
+ * (`lineBlockAt().top` over `defaultLineHeight`), which do not move with the
+ * scroll position, so a row keeps its colour while scrolling.
+ */
+function paintEditorLines(plugin, s, fade, pal) {
+  // Painted elements are recycled as lines scroll, so start clean each time.
+  unpaintEditor(plugin);
+  if (!(fade > 0)) return;
+
+  const measured = [];
+  let total = 0;
+
+  for (const sv of document.querySelectorAll(".markdown-source-view.mod-cm6")) {
+    // Obsidian keeps every leaf's editor mounted; the hidden ones have no box.
+    if (!sv.isConnected || !sv.offsetParent) continue;
+
+    watchScroller(plugin, sv.querySelector(".cm-scroller"), () => requestEditorPaint(plugin));
+
+    const content = sv.querySelector(".cm-content");
+    const cm = content && content.cmTile && content.cmTile.view;
+    const fromView = cm && Number(cm.defaultLineHeight);
+    const cssLineHeight = content ? parseFloat(getComputedStyle(content).lineHeight) : NaN;
+    const rowHeight =
+      Number.isFinite(fromView) && fromView > 0
+        ? fromView
+        : Number.isFinite(cssLineHeight) && cssLineHeight > 0
+          ? cssLineHeight
+          : 24;
+
+    let fallback = 0;
+    for (const el of sv.querySelectorAll(".cm-line")) {
+      if (el.matches(EDITOR_SKIP)) continue;
+      // A rendered block (table, embed) lives inside the line; leave it alone.
+      if (el.querySelector(".cm-embed-block, .cm-table-widget")) continue;
+      if (!s.includeHeadings && el.classList.contains("HyperMD-header")) continue;
+
+      const lines = measureLines(el);
+      if (!lines.length) continue;
+      total += lines.length;
+      if (total > MAX_PAINTED_LINES) break;
+
+      // Document-anchored row index: the same row gets the same colour no
+      // matter where the viewport is.
+      let base = fallback;
+      if (cm) {
+        try {
+          const pos = cm.posAtDOM(el, 0);
+          base = Math.round(cm.lineBlockAt(pos).top / rowHeight);
+        } catch {
+          base = fallback;
+        }
+      }
+      fallback = base + lines.length;
+
+      const rect = el.getBoundingClientRect();
+      measured.push({
+        el,
+        lines,
+        base,
+        originX: rect.left + el.clientLeft,
+        originY: rect.top + el.clientTop
+      });
+    }
+  }
+
+  for (const item of measured) {
+    const images = [];
+    const sizes = [];
+    const positions = [];
+
+    for (let i = 0; i < item.lines.length; i++) {
+      const n = item.base + i;
+      const line = item.lines[i];
+      const colour = Math.floor(n / 2) % 2 === 0 ? pal.c1 : pal.c2;
+      const dir = n % 2 === 0 ? 270 : 90;
+      const w = Math.max(1, line.right - line.left);
+      const h = Math.max(1, line.bottom - line.top);
+
+      images.push(`linear-gradient(${dir}deg, ${colour} 0%, ${pal.base} ${fade}%)`);
+      sizes.push(`${w.toFixed(1)}px ${h.toFixed(1)}px`);
+      positions.push(
+        `${(line.left - item.originX).toFixed(1)}px ${(line.top - item.originY).toFixed(1)}px`
+      );
+    }
+
+    const st = item.el.style;
+    st.setProperty("background-image", images.join(", "));
+    st.setProperty("background-size", sizes.join(", "));
+    st.setProperty("background-position", positions.join(", "));
+    st.setProperty("background-repeat", "no-repeat");
+    plugin._wlEditorPainted.add(item.el);
+  }
+}
+
+function unpaintEditor(plugin) {
+  const painted = plugin._wlEditorPainted;
+  if (!painted || !painted.size) return;
+  for (const el of painted) {
+    if (!el.isConnected) {
+      painted.delete(el);
+      continue;
+    }
+    el.style.removeProperty("background-image");
+    el.style.removeProperty("background-size");
+    el.style.removeProperty("background-position");
+    el.style.removeProperty("background-repeat");
+  }
+  painted.clear();
+}
+
 function unpaintAll(plugin) {
   const painted = plugin._wlPainted;
   if (!painted || !painted.size) return;
@@ -365,6 +539,7 @@ function clearPainted(plugin) {
 export function teardown(plugin) {
   if (window.WaspLine) window.WaspLine.reset();
   clearPainted(plugin);
+  unpaintEditor(plugin);
 
   const body = document.body;
   body.classList.remove("waspline-line", "waspline-live", "waspline-headings");

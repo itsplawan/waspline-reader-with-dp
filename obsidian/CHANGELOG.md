@@ -9,6 +9,10 @@
   view: one colour per visual line fading into the text colour across that
   line's own width, the side flipping every line and the colour swapping every
   two lines.
+- The editor is painted the same way. A wrapped line is measured into its visual
+  rows and gets one layer each, so it ramps across every row instead of being
+  one block of colour. Row numbers come from CodeMirror's document coordinates,
+  so colours do not move while scrolling.
 - Colours are stable while scrolling. Reading view is virtualised, so the phase
   comes from each section's text instead of a counter over the whole note.
 - Dark pages lift the palette 45% toward white (text colour 88%), matching the
