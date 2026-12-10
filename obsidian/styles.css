@@ -1,108 +1,37 @@
-/* WaspLine Reader — line-mode gradient.
-   Both views are painted per visual line at runtime (see paintLineGradients and
+/* WaspLine Reader — line mode.
+   Both views are painted per visual line at runtime (paintLineGradients and
    paintEditorLines): each line gets one colour fading into the text colour
-   across that line's own width, alternating colour every two lines and side
-   every line — the same rhythm as the extension's PDF text view. The rules
-   below supply the text clipping and a fallback for lines that are not
-   measured (blank lines, and very long notes). */
+   across that line's own width, the side flipping every line and the colour
+   swapping every two lines — the same rhythm as the extension's PDF text view.
 
-/* ---- Reading view (line mode) ---------------------------------------- */
+   The stylesheet only supplies the text clip, and only for elements that were
+   actually painted. An element that was not painted therefore keeps its normal
+   text colour: without that, a block whose paint failed would be transparent
+   (or worse, show a pattern that does not follow the rhythm). */
 
-body.waspline-line .markdown-preview-view :is(p, li, blockquote, dd, dt, figcaption, td, th),
-body.waspline-line.waspline-headings .markdown-preview-view :is(h1, h2, h3, h4, h5, h6) {
-  background-image: linear-gradient(
-    var(--wl-dir, 90deg),
-    var(--wl-active, var(--wl-color-1, #0000ff)) 0%,
-    var(--wl-text, var(--text-normal)) var(--wl-fade, 100%)
-  );
-  background-size: 100% 1lh;
-  background-repeat: repeat-y;
+body.waspline-line .markdown-preview-view [data-wl-painted],
+body.waspline-live .markdown-source-view.mod-cm6 .cm-line[data-wl-painted] {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
-/* Fallback only: if painting is skipped (a huge note) blocks still alternate
-   direction and colour. Painted blocks override all of this inline. */
-body.waspline-line .markdown-preview-view :is(.markdown-preview-sizer > div:nth-child(4n + 1), ul > li:nth-child(4n + 1)) {
-  --wl-active: var(--wl-color-1, #0000ff);
-  --wl-dir: 270deg;
-}
-body.waspline-line .markdown-preview-view :is(.markdown-preview-sizer > div:nth-child(4n + 2), ul > li:nth-child(4n + 2)) {
-  --wl-active: var(--wl-color-1, #0000ff);
-  --wl-dir: 90deg;
-}
-body.waspline-line .markdown-preview-view :is(.markdown-preview-sizer > div:nth-child(4n + 3), ul > li:nth-child(4n + 3)) {
-  --wl-active: var(--wl-color-2, #ff0000);
-  --wl-dir: 270deg;
-}
-body.waspline-line .markdown-preview-view :is(.markdown-preview-sizer > div:nth-child(4n + 4), ul > li:nth-child(4n + 4)) {
-  --wl-active: var(--wl-color-2, #ff0000);
-  --wl-dir: 90deg;
+/* Selecting clipped text would otherwise be invisible. */
+body.waspline-line .markdown-preview-view [data-wl-painted]::selection,
+body.waspline-line .markdown-preview-view [data-wl-painted] ::selection,
+body.waspline-live .markdown-source-view.mod-cm6 .cm-line[data-wl-painted]::selection,
+body.waspline-live .markdown-source-view.mod-cm6 .cm-line[data-wl-painted] ::selection {
+  -webkit-text-fill-color: var(--text-normal);
 }
 
-/* Keep code, links and highlights legible: they opt out of the clip. */
-body.waspline-line .markdown-preview-view :is(code, a, mark, .internal-link, .external-link),
-body.waspline-line .markdown-preview-view :is(pre, pre *, .math, .math *) {
+/* Code, links and highlights keep their own colours inside a painted line. */
+body.waspline-line .markdown-preview-view [data-wl-painted] :is(code, a, mark, .internal-link, .external-link),
+body.waspline-line .markdown-preview-view :is(pre, pre *, .math, .math *),
+body.waspline-live .markdown-source-view.mod-cm6 .cm-line[data-wl-painted] :is(code, .cm-inline-code, .cm-url, .cm-link, .cm-hmd-internal-link, .cm-tag, .cm-formatting) {
   -webkit-text-fill-color: revert;
 }
 
 /* Callouts and embeds read better without a gradient over their chrome. */
 body.waspline-line .markdown-preview-view .callout :is(p, li) {
-  -webkit-text-fill-color: revert;
-  background-image: none;
-}
-
-/* ---- Live Preview / source mode --------------------------------------
-   A separate scope, so glyph mode can still tint the editor without fighting
-   the per-character spans in reading view. Painted lines override this rule
-   inline; it stays as the backdrop for lines with no text to measure. */
-
-body.waspline-live .markdown-source-view.mod-cm6 .cm-line:not(.HyperMD-codeblock):not(.HyperMD-frontmatter) {
-  background-image: linear-gradient(
-    var(--wl-dir, 90deg),
-    var(--wl-active, var(--wl-color-1, #0000ff)) 0%,
-    var(--wl-text, var(--text-normal)) var(--wl-fade-ch, 40ch)
-  );
-  background-size: 100% 1lh;
-  background-repeat: repeat-y;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-/* Colour swaps every two lines, side flips every line — the same
-   floor(index / 2) and index % 2 rules the extension uses. */
-body.waspline-live .markdown-source-view.mod-cm6 .cm-content > .cm-line:nth-child(4n + 1) {
-  --wl-active: var(--wl-color-1, #0000ff);
-  --wl-dir: 270deg;
-}
-body.waspline-live .markdown-source-view.mod-cm6 .cm-content > .cm-line:nth-child(4n + 2) {
-  --wl-active: var(--wl-color-1, #0000ff);
-  --wl-dir: 90deg;
-}
-body.waspline-live .markdown-source-view.mod-cm6 .cm-content > .cm-line:nth-child(4n + 3) {
-  --wl-active: var(--wl-color-2, #ff0000);
-  --wl-dir: 270deg;
-}
-body.waspline-live .markdown-source-view.mod-cm6 .cm-content > .cm-line:nth-child(4n + 4) {
-  --wl-active: var(--wl-color-2, #ff0000);
-  --wl-dir: 90deg;
-}
-
-body.waspline-live .markdown-source-view.mod-cm6 .cm-line :is(code, .cm-inline-code, .cm-url, .cm-link, .cm-hmd-internal-link, .cm-tag, .cm-formatting) {
-  -webkit-text-fill-color: revert;
-}
-
-/* Headings stay plain unless asked for, and rendered blocks (tables, notes,
-   images) keep their own colours. */
-body.waspline-live:not(.waspline-headings) .markdown-source-view.mod-cm6 .cm-line.HyperMD-header {
-  background-image: none;
-  -webkit-text-fill-color: revert;
-}
-
-body.waspline-live .markdown-source-view.mod-cm6 .cm-line:has(.cm-embed-block),
-body.waspline-live .markdown-source-view.mod-cm6 .cm-line:has(.cm-table-widget) {
-  background-image: none;
   -webkit-text-fill-color: revert;
 }

@@ -90,19 +90,11 @@ export function apply(plugin) {
 
   body.classList.toggle("waspline-line", lineMode && inReading);
   body.classList.toggle("waspline-live", s.enabled && inEditing);
-  body.classList.toggle("waspline-headings", s.enabled && s.includeHeadings);
 
   body.style.setProperty("--wl-color-1", pal.c1);
   body.style.setProperty("--wl-color-2", pal.c2);
   body.style.setProperty("--wl-text", pal.base);
   body.style.setProperty("--wl-fade", fade.toFixed(1) + "%");
-  // The editor has no per-line text measuring, so its ramp is expressed in
-  // characters, like the extension's web-page mode: at the default 50 that is
-  // roughly 40 characters of colour before the text turns plain.
-  body.style.setProperty(
-    "--wl-fade-ch",
-    (Math.max(0, Math.min(100, s.gradientSize)) * 0.8).toFixed(1) + "ch"
-  );
 
   // Reading view: every visual line is painted on its own, exactly like the
   // extension's PDF text view.
@@ -216,7 +208,15 @@ function paintLineGradients(plugin, s, fade, pal) {
   }
   const marks = plugin._wlBlockSig;
 
-  const selector = s.includeHeadings ? `${BODY_BLOCKS}, ${HEADING_BLOCKS}` : BODY_BLOCKS;
+  // Line mode paints both body and heading blocks so headings still take part
+  // in the rhythm, exactly as a heading is a line in the extension's page.
+  // They are only *coloured* when the setting asks for it.
+  const selector = `${BODY_BLOCKS}, ${HEADING_BLOCKS}`;
+
+  // Where each rendered section starts in the note. This is the anchor for the
+  // rhythm: it is deterministic, so the flow matches the editor and can be
+  // reproduced instead of depending on a hash of the text.
+  const sectionLines = sectionLineMap(plugin);
 
   // Measure first, write afterwards: interleaving getClientRects with style
   // writes would force a reflow per block.
@@ -235,39 +235,53 @@ function paintLineGradients(plugin, s, fade, pal) {
       blocks.push(...section.querySelectorAll(selector));
       if (!blocks.length) continue;
 
-      // The preview only mounts the section around the viewport, so a global
-      // line counter is not stable. The section's own text is: hash it for a
-      // starting phase, then advance line by line inside the section. A whole
-      // list is one section, so its items keep their rhythm.
-      const base = textHash(section.textContent || "") % 4;
+      const start = sectionLines.get(section);
+      const base = typeof start === "number" ? start : textHash(section.textContent || "") % 4;
       let offset = 0;
 
       for (const block of blocks) {
         if (block.closest(SKIP_ANCESTORS)) continue;
+
+        const isHeading = block.matches(HEADING_BLOCKS);
+        const paint = !isHeading || s.includeHeadings;
 
         // Scrolling mounts new blocks, and Obsidian can also recycle a block's
         // element for other content. Skip only what is already painted with
         // this palette *and* still holds the same text.
         const hash = textHash(block.textContent || "");
         const mark = marks.get(block);
-        if (mark && mark.sig === sig && mark.hash === hash && block.isConnected) continue;
+        const fresh = mark && mark.sig === sig && mark.hash === hash && block.isConnected;
 
-        const lines = measureLines(block);
-        if (!lines.length) continue;
-        total += lines.length;
+        let rows;
+        if (fresh) {
+          rows = mark.rows;
+        } else {
+          const lines = measureLines(block);
+          rows = lines.length;
+          marks.set(block, { sig, hash, rows });
+          if (!rows) continue;
+
+          if (paint) {
+            measured.push({
+              block,
+              hash,
+              lines,
+              phase: (base + offset) % 4,
+              base: pal.base,
+              // Border widths shift the padding box, where positions start.
+              originX: block.getBoundingClientRect().left + block.clientLeft,
+              originY: block.getBoundingClientRect().top + block.clientTop
+            });
+          }
+        }
+        if (!rows) continue;
+
+        total += rows;
         if (total > MAX_PAINTED_LINES) break;
 
-        measured.push({
-          block,
-          hash,
-          lines,
-          phase: (base + offset) % 4,
-          base: pal.base,
-          // Border widths shift the padding box, where background positions start.
-          originX: block.getBoundingClientRect().left + block.clientLeft,
-          originY: block.getBoundingClientRect().top + block.clientTop
-        });
-        offset += lines.length;
+        // A skipped heading still consumes its lines, so the rhythm continues
+        // across it rather than jumping.
+        offset += rows;
       }
     }
   }
@@ -297,7 +311,10 @@ function paintLineGradients(plugin, s, fade, pal) {
     st.setProperty("background-size", sizes.join(", "));
     st.setProperty("background-position", positions.join(", "));
     st.setProperty("background-repeat", "no-repeat");
-    marks.set(item.block, { sig, hash: item.hash });
+    // The clip itself is scoped to this attribute, so a block that was never
+    // painted keeps its normal text colour instead of turning invisible.
+    item.block.setAttribute("data-wl-painted", "1");
+    marks.set(item.block, { sig, hash: item.hash, rows: item.lines.length });
     plugin._wlPainted.add(item.block);
   }
 
@@ -397,6 +414,35 @@ function watchScroller(plugin, el, handler) {
 }
 
 /**
+ * Where each rendered section starts in the note, taken from Obsidian's own
+ * preview renderer. Reading view mounts only the window around the viewport, so
+ * a counter over the note is not stable; a section's source line is, and it is
+ * the same anchor the editor uses.
+ */
+function sectionLineMap(plugin) {
+  const map = new WeakMap();
+  for (const leaf of plugin.app.workspace.getLeavesOfType("markdown")) {
+    const renderer = leaf.view && leaf.view.previewMode && leaf.view.previewMode.renderer;
+    const sections = renderer && renderer.sections;
+    if (!Array.isArray(sections)) continue;
+    for (const section of sections) {
+      if (!section || !section.el) continue;
+      // `start` is a document position in current Obsidian, but older builds
+      // hand over a plain line number.
+      const start = section.start;
+      const line =
+        typeof start === "number"
+          ? start
+          : start && typeof start.line === "number"
+            ? start.line
+            : null;
+      if (line !== null) map.set(section.el, line);
+    }
+  }
+  return map;
+}
+
+/**
  * Live Preview and source mode.
  *
  * CodeMirror keeps one `.cm-line` per *source* line, and a long source line
@@ -405,9 +451,9 @@ function watchScroller(plugin, el, handler) {
  * at the other, identical on every row. Measuring the rows and painting one
  * layer each gives the editor the same rhythm as Reading view.
  *
- * The row index comes from CodeMirror's own document coordinates
- * (`lineBlockAt().top` over `defaultLineHeight`), which do not move with the
- * scroll position, so a row keeps its colour while scrolling.
+ * The phase is the line's own number in the note, plus one step per visual row
+ * inside it. Note positions do not move with the scroll, and Reading view uses
+ * the same anchor through its section map, so both views produce the same flow.
  */
 function paintEditorLines(plugin, s, fade, pal) {
   // Painted elements are recycled as lines scroll, so start clean each time.
@@ -416,48 +462,48 @@ function paintEditorLines(plugin, s, fade, pal) {
 
   const measured = [];
   let total = 0;
+  let fallback = 0;
 
   for (const sv of document.querySelectorAll(".markdown-source-view.mod-cm6")) {
     // Obsidian keeps every leaf's editor mounted; the hidden ones have no box.
     if (!sv.isConnected || !sv.offsetParent) continue;
 
     watchScroller(plugin, sv.querySelector(".cm-scroller"), () => requestEditorPaint(plugin));
+    watchEditorDom(plugin, sv);
 
     const content = sv.querySelector(".cm-content");
     const cm = content && content.cmTile && content.cmTile.view;
-    const fromView = cm && Number(cm.defaultLineHeight);
-    const cssLineHeight = content ? parseFloat(getComputedStyle(content).lineHeight) : NaN;
-    const rowHeight =
-      Number.isFinite(fromView) && fromView > 0
-        ? fromView
-        : Number.isFinite(cssLineHeight) && cssLineHeight > 0
-          ? cssLineHeight
-          : 24;
 
-    let fallback = 0;
     for (const el of sv.querySelectorAll(".cm-line")) {
       if (el.matches(EDITOR_SKIP)) continue;
       // A rendered block (table, embed) lives inside the line; leave it alone.
       if (el.querySelector(".cm-embed-block, .cm-table-widget")) continue;
-      if (!s.includeHeadings && el.classList.contains("HyperMD-header")) continue;
+
+      const isHeading = el.classList.contains("HyperMD-header");
+      const paint = !isHeading || s.includeHeadings;
 
       const lines = measureLines(el);
-      if (!lines.length) continue;
-      total += lines.length;
-      if (total > MAX_PAINTED_LINES) break;
+      if (!lines.length) {
+        // Still consumes a note line, so the rhythm carries across it.
+        fallback++;
+        continue;
+      }
 
-      // Document-anchored row index: the same row gets the same colour no
-      // matter where the viewport is.
+      // The line's own number is the anchor — no accumulating counter, so a
+      // recycled element cannot shift anything.
       let base = fallback;
       if (cm) {
         try {
-          const pos = cm.posAtDOM(el, 0);
-          base = Math.round(cm.lineBlockAt(pos).top / rowHeight);
+          base = cm.state.doc.lineAt(cm.posAtDOM(el, 0)).number - 1;
         } catch {
           base = fallback;
         }
       }
       fallback = base + lines.length;
+      if (!paint) continue;
+
+      total += lines.length;
+      if (total > MAX_PAINTED_LINES) break;
 
       const rect = el.getBoundingClientRect();
       measured.push({
@@ -495,8 +541,24 @@ function paintEditorLines(plugin, s, fade, pal) {
     st.setProperty("background-size", sizes.join(", "));
     st.setProperty("background-position", positions.join(", "));
     st.setProperty("background-repeat", "no-repeat");
+    item.el.setAttribute("data-wl-painted", "1");
     plugin._wlEditorPainted.add(item.el);
   }
+}
+
+/**
+ * CodeMirror rewrites its line elements as the viewport moves and reuses them
+ * for other lines, which drops the inline layers. Watching the content element
+ * catches every such rewrite; attribute changes are ignored, so the styles this
+ * plugin writes cannot feed back into the observer.
+ */
+function watchEditorDom(plugin, sv) {
+  const content = sv.querySelector(".cm-content");
+  if (!content || content._wlObserved) return;
+  content._wlObserved = true;
+  const observer = new MutationObserver(() => requestEditorPaint(plugin));
+  observer.observe(content, { childList: true, subtree: true, characterData: true });
+  plugin.register(() => observer.disconnect());
 }
 
 function unpaintEditor(plugin) {
@@ -511,6 +573,7 @@ function unpaintEditor(plugin) {
     el.style.removeProperty("background-size");
     el.style.removeProperty("background-position");
     el.style.removeProperty("background-repeat");
+    el.removeAttribute("data-wl-painted");
   }
   painted.clear();
 }
@@ -527,6 +590,7 @@ function unpaintAll(plugin) {
     el.style.removeProperty("background-size");
     el.style.removeProperty("background-position");
     el.style.removeProperty("background-repeat");
+    el.removeAttribute("data-wl-painted");
   }
   painted.clear();
 }
@@ -543,7 +607,7 @@ export function teardown(plugin) {
 
   const body = document.body;
   body.classList.remove("waspline-line", "waspline-live", "waspline-headings");
-  for (const prop of ["--wl-color-1", "--wl-color-2", "--wl-size", "--wl-fade", "--wl-fade-ch", "--wl-text"]) {
+  for (const prop of ["--wl-color-1", "--wl-color-2", "--wl-size", "--wl-fade", "--wl-text"]) {
     body.style.removeProperty(prop);
   }
 

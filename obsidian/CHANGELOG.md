@@ -11,10 +11,13 @@
   two lines.
 - The editor is painted the same way. A wrapped line is measured into its visual
   rows and gets one layer each, so it ramps across every row instead of being
-  one block of colour. Row numbers come from CodeMirror's document coordinates,
-  so colours do not move while scrolling.
-- Colours are stable while scrolling. Reading view is virtualised, so the phase
-  comes from each section's text instead of a counter over the whole note.
+  one block of colour.
+- Both views anchor the rhythm to the block's own line in the note, so the two
+  views flow identically, the same note always looks the same, and colours do
+  not move while scrolling. Skipped headings still consume their line, so the
+  rhythm carries across them.
+- The text clip is scoped to the elements that were actually painted, so an
+  uncoloured block keeps its normal text colour.
 - Dark pages lift the palette 45% toward white (text colour 88%), matching the
   extension, so the coloured edge of a line stays readable.
 - "Apply colours in" setting: reading view only, editing view only, or both.

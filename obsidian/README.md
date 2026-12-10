@@ -73,10 +73,13 @@ Reading view is painted line by line, matching the extension's text view:
 - the colour swaps every two lines;
 - the fade length is `gradientSize / 50 × 100%` of the line.
 
-Reading view is virtualised by Obsidian, so the starting phase comes from the
-section's text rather than a counter over the whole note. A line therefore keeps
-its colour no matter where you scroll, while everything inside a list or
-paragraph still alternates in order.
+Reading view is virtualised by Obsidian, so a counter over the whole note is not
+stable. The anchor is therefore each block's position in the note: the line the
+section starts on, plus one step per visual row inside it. Reading view reads
+that from Obsidian's preview renderer, the editor from CodeMirror's document, so
+both views produce the same flow, a line keeps its colour no matter where you
+scroll, and the same note always looks the same. A skipped heading still
+consumes its line, so the rhythm carries across it instead of jumping.
 
 On a dark page the colours are lifted 45% toward white (the text colour 88%),
 which is what the extension does; pure `#0000FF` is close to unreadable on a dark
@@ -86,12 +89,11 @@ The editor is painted the same way. CodeMirror keeps one element per *source*
 line, so a long line that wraps would otherwise get a single gradient stretched
 down the whole block — colour along one edge, plain at the other, identical on
 every row. The plugin measures each editor line's visual rows and paints one
-layer each, and takes the row number from CodeMirror's own document coordinates
-so a row keeps its colour while you scroll.
+layer each.
 
-The one approximation left is that CodeMirror's line positions come from
-estimated line heights, so very occasionally two neighbouring rows share a side
-instead of flipping. It is stable, never random.
+The clip is applied only to elements that were actually painted (they carry a
+`data-wl-painted` attribute), so anything the plugin leaves alone keeps its
+normal text colour rather than turning transparent.
 
 ## How the shared core works
 
