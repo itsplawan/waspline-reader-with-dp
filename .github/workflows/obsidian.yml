@@ -1,0 +1,44 @@
+name: Release Obsidian plugin
+
+on:
+  push:
+    tags:
+      - 'obsidian-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      # A fine-grained or classic token with `repo` scope on the mirror. The
+      # workflow's own GITHUB_TOKEN cannot write to another repository, so this
+      # has to be a personal token. Without it the local command below is used
+      # instead and this job only verifies that the plugin builds.
+      MIRROR_TOKEN: ${{ secrets.OBSIDIAN_MIRROR_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install build dependencies
+        run: npm install --prefix obsidian
+
+      - name: Verify the plugin builds
+        run: node scripts/package-obsidian.cjs
+
+      - name: Publish to the mirror
+        if: env.MIRROR_TOKEN != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.OBSIDIAN_MIRROR_TOKEN }}
+        run: node scripts/release-obsidian.cjs
+
+      - name: Note the skipped publish
+        if: env.MIRROR_TOKEN == ''
+        run: echo "OBSIDIAN_MIRROR_TOKEN is not set; run 'npm run release --prefix obsidian' locally to publish."
