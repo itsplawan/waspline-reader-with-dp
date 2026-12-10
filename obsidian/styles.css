@@ -1,9 +1,13 @@
 /* WaspLine Reader — line-mode gradient.
-   Matches the extension's PDF/text rendering: each line carries ONE gradient
-   colour that fades into the text colour over a short distance, the colour
-   swaps every two lines and the side it starts from flips every line.
-   background-size: 1lh restarts the ramp on each wrapped line without any DOM
-   work, so it stays cheap on phones. */
+   Reading view is painted per visual line at runtime (see paintLineGradients):
+   each line gets one colour fading into the text colour across that line's own
+   width, alternating colour every two lines and side every line — the same
+   rhythm as the extension's PDF text view. The rules below supply the text
+   clipping and a per-block fallback for very long notes.
+
+   Live Preview keeps real per-line elements, so it alternates in pure CSS; its
+   ramps are measured against the row rather than the text, which is the one
+   approximation left. */
 
 /* ---- Reading view (line mode) ---------------------------------------- */
 
@@ -12,9 +16,8 @@ body.waspline-line.waspline-headings .markdown-preview-view :is(h1, h2, h3, h4, 
   background-image: linear-gradient(
     var(--wl-dir, 90deg),
     var(--wl-active, var(--wl-color-1, #0000ff)) 0%,
-    var(--wl-text, var(--text-normal)) var(--wl-fade, 40ch)
+    var(--wl-text, var(--text-normal)) var(--wl-fade, 100%)
   );
-  background-size: 100% 1.6em;
   background-size: 100% 1lh;
   background-repeat: repeat-y;
   -webkit-background-clip: text;
@@ -22,13 +25,8 @@ body.waspline-line.waspline-headings .markdown-preview-view :is(h1, h2, h3, h4, 
   -webkit-text-fill-color: transparent;
 }
 
-/* Headings are short, so they fade faster or they read as solid colour. */
-body.waspline-line.waspline-headings .markdown-preview-view :is(h1, h2, h3, h4, h5, h6) {
-  --wl-fade: 12ch;
-}
-
-/* Colour swaps every two blocks, side flips every block — the same
-   floor(index / 2) and index % 2 rules the extension uses. */
+/* Fallback only: if painting is skipped (a huge note) blocks still alternate
+   direction and colour. Painted blocks override all of this inline. */
 body.waspline-line .markdown-preview-view :is(.markdown-preview-sizer > div:nth-child(4n + 1), ul > li:nth-child(4n + 1)) {
   --wl-active: var(--wl-color-1, #0000ff);
   --wl-dir: 270deg;
@@ -60,16 +58,14 @@ body.waspline-line .markdown-preview-view .callout :is(p, li) {
 
 /* ---- Live Preview / source mode --------------------------------------
    A separate scope, so glyph mode can still tint the editor without fighting
-   the per-character spans in reading view. These are real per-line elements,
-   so both the colour and the direction alternate line by line. */
+   the per-character spans in reading view. */
 
 body.waspline-live .markdown-source-view.mod-cm6 .cm-line:not(.HyperMD-codeblock):not(.HyperMD-frontmatter) {
   background-image: linear-gradient(
     var(--wl-dir, 90deg),
     var(--wl-active, var(--wl-color-1, #0000ff)) 0%,
-    var(--wl-text, var(--text-normal)) var(--wl-fade, 40ch)
+    var(--wl-text, var(--text-normal)) var(--wl-fade-ch, 40ch)
   );
-  background-size: 100% 1.6em;
   background-size: 100% 1lh;
   background-repeat: repeat-y;
   -webkit-background-clip: text;
@@ -77,12 +73,8 @@ body.waspline-live .markdown-source-view.mod-cm6 .cm-line:not(.HyperMD-codeblock
   -webkit-text-fill-color: transparent;
 }
 
-/* Short lines fade faster, or a heading reads as one solid colour. */
-body.waspline-live .markdown-source-view.mod-cm6 .cm-line.HyperMD-header,
-body.waspline-live .markdown-source-view.mod-cm6 .cm-line:has(.cm-header) {
-  --wl-fade: 14ch;
-}
-
+/* Colour swaps every two lines, side flips every line — the same
+   floor(index / 2) and index % 2 rules the extension uses. */
 body.waspline-live .markdown-source-view.mod-cm6 .cm-content > .cm-line:nth-child(4n + 1) {
   --wl-active: var(--wl-color-1, #0000ff);
   --wl-dir: 270deg;

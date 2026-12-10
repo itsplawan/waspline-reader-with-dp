@@ -2,6 +2,24 @@ import { MarkdownView, Notice } from "obsidian";
 
 // Glyph mode wraps every character in a span, so cap it for mobile memory.
 const MAX_GLYPH_CHARS = 80000;
+// Beyond this many measured lines the per-line paint costs more than it is
+// worth; the per-block CSS gradient takes over.
+const MAX_PAINTED_LINES = 20000;
+
+const BODY_BLOCKS = "p, li, blockquote, dd, dt, figcaption, td, th";
+const HEADING_BLOCKS = "h1, h2, h3, h4, h5, h6";
+
+// Elements that open a new block. Text inside one of these is measured by that
+// element, never by an ancestor, so a list item's own text and its nested list
+// are counted separately.
+const NESTED_BLOCKS = new Set([
+  "P", "DIV", "LI", "UL", "OL", "BLOCKQUOTE", "PRE", "TABLE", "THEAD", "TBODY",
+  "TR", "TD", "TH", "SECTION", "ARTICLE", "FIGURE", "FIGCAPTION", "DETAILS",
+  "SUMMARY", "H1", "H2", "H3", "H4", "H5", "H6", "HR"
+]);
+
+// Containers whose text keeps its own styling.
+const SKIP_ANCESTORS = "pre, .callout, .markdown-embed, .popover, .math, .mermaid";
 
 let frame = 0;
 let warnedLong = false;
@@ -17,6 +35,16 @@ export function requestRefresh(plugin) {
   }, 16);
 }
 
+/**
+ * The extension's fade length: `gradientSize / 50 * 100` percent of the line,
+ * so the default 50 fades across the whole line and 100 leaves it half
+ * coloured at the far edge.
+ */
+function fadePercent(size) {
+  const s = Math.max(0, Math.min(100, Number(size) || 0));
+  return Math.max(0, Math.min(200, (s / 50) * 100));
+}
+
 export function apply(plugin) {
   const W = window.WaspLine;
   if (!W) return;
@@ -29,19 +57,31 @@ export function apply(plugin) {
   const inReading = s.scope !== "editing";
   const inEditing = s.scope !== "reading";
 
-  const lineMode = s.enabled && s.mode === "line" && inReading;
-  body.classList.toggle("waspline-line", lineMode);
+  const lineMode = s.enabled && s.mode === "line";
+  const fade = fadePercent(s.gradientSize);
+  const theme = readTheme(plugin);
+  const pal = resolvePalette(s, theme);
+
+  body.classList.toggle("waspline-line", lineMode && inReading);
   body.classList.toggle("waspline-live", s.enabled && inEditing);
   body.classList.toggle("waspline-headings", s.enabled && s.includeHeadings);
 
-  body.style.setProperty("--wl-color-1", s.colors[0]);
-  body.style.setProperty("--wl-color-2", s.colors[1]);
-  // The extension fades over a share of each line's width, then leaves the rest
-  // plain. 50 (the default) fades out by roughly a third of the line.
-  const fadePct = Math.max(0, Math.min(100, s.gradientSize)) * 0.7;
-  body.style.setProperty("--wl-fade", fadePct.toFixed(1) + "%");
-  if (s.textColor) body.style.setProperty("--wl-text", s.textColor);
-  else body.style.removeProperty("--wl-text");
+  body.style.setProperty("--wl-color-1", pal.c1);
+  body.style.setProperty("--wl-color-2", pal.c2);
+  body.style.setProperty("--wl-text", pal.base);
+  body.style.setProperty("--wl-fade", fade.toFixed(1) + "%");
+  // The editor has no per-line text measuring, so its ramp is expressed in
+  // characters, like the extension's web-page mode: at the default 50 that is
+  // roughly 40 characters of colour before the text turns plain.
+  body.style.setProperty(
+    "--wl-fade-ch",
+    (Math.max(0, Math.min(100, s.gradientSize)) * 0.8).toFixed(1) + "ch"
+  );
+
+  // Reading view: every visual line is painted on its own, exactly like the
+  // extension's PDF text view.
+  if (lineMode && inReading) paintLineGradients(plugin, s, fade, pal);
+  else clearPainted(plugin);
 
   if (!s.enabled || s.mode !== "glyph" || !inReading) {
     W.reset();
@@ -61,9 +101,10 @@ export function apply(plugin) {
   }
 
   // A long note would generate tens of thousands of spans. Fall back to the
-  // CSS line effect for that note instead of freezing the phone.
+  // line effect for that note instead of freezing the phone.
   if ((container.textContent || "").length > MAX_GLYPH_CHARS) {
     body.classList.add("waspline-line");
+    paintLineGradients(plugin, s, fade, pal);
     W.reset();
     plugin._wlRoot = null;
     plugin._wlSig = null;
@@ -87,11 +128,11 @@ export function apply(plugin) {
   const hasSpans = !!container.querySelector("[data-dpw-char]");
   if (plugin._wlRoot === container && plugin._wlSig === sig && hasSpans) return;
 
-  const theme = pageColors(container);
+  const glyphTheme = pageColors(container);
   W.apply({
     colors: s.colors.slice(),
-    textColor: s.textColor || theme.textColor,
-    background: theme.background,
+    textColor: s.textColor || glyphTheme.textColor,
+    background: glyphTheme.background,
     gradientSize: s.gradientSize,
     mode: "full",
     autoContrast: s.autoContrast,
@@ -103,12 +144,231 @@ export function apply(plugin) {
   plugin._wlSig = sig;
 }
 
+/**
+ * Paint one gradient per visual line, copying the extension's text view:
+ *
+ *   active = floor(line / 2) % 2 ? colour2 : colour1
+ *   dir    = line % 2 === 0 ? 270deg : 90deg
+ *   fade   = gradientSize / 50 * 100  (percent of that line's own width)
+ *
+ * Each line's background layer is sized to the line's text, not the column, so
+ * a short line finishes its ramp at its last glyph instead of staying tinted.
+ */
+function paintLineGradients(plugin, s, fade, pal) {
+  if (!(fade > 0)) {
+    clearPainted(plugin);
+    return;
+  }
+
+  const containers = [];
+  for (const el of document.querySelectorAll(".markdown-preview-view")) {
+    if (el.isConnected) containers.push(el);
+  }
+
+  // Anything that changes how a line is drawn invalidates every layer.
+  const sig = JSON.stringify([
+    pal.c1,
+    pal.c2,
+    pal.base,
+    fade,
+    s.includeHeadings,
+    Math.round(window.innerWidth),
+    containers.map((el) => Math.round(el.clientWidth))
+  ]);
+
+  if (plugin._wlPaintSig !== sig) {
+    unpaintAll(plugin);
+    plugin._wlPaintSig = sig;
+  }
+
+  const selector = s.includeHeadings ? `${BODY_BLOCKS}, ${HEADING_BLOCKS}` : BODY_BLOCKS;
+
+  // Measure first, write afterwards: interleaving getClientRects with style
+  // writes would force a reflow per block.
+  const measured = [];
+  let total = 0;
+
+  for (const container of containers) {
+    const sizer = container.querySelector(".markdown-preview-sizer");
+    const sections = sizer ? [...sizer.children] : [container];
+
+    for (const section of sections) {
+      if (total > MAX_PAINTED_LINES) break;
+
+      const blocks = [];
+      if (section.matches(selector)) blocks.push(section);
+      blocks.push(...section.querySelectorAll(selector));
+      if (!blocks.length) continue;
+
+      // The preview only mounts the section around the viewport, so a global
+      // line counter is not stable. The section's own text is: hash it for a
+      // starting phase, then advance line by line inside the section. A whole
+      // list is one section, so its items keep their rhythm.
+      const base = textHash(section.textContent || "") % 4;
+      let offset = 0;
+
+      for (const block of blocks) {
+        if (block.closest(SKIP_ANCESTORS)) continue;
+
+        const lines = measureLines(block);
+        if (!lines.length) continue;
+        total += lines.length;
+        if (total > MAX_PAINTED_LINES) break;
+
+        measured.push({
+          block,
+          lines,
+          phase: (base + offset) % 4,
+          base: pal.base,
+          // Border widths shift the padding box, where background positions start.
+          originX: block.getBoundingClientRect().left + block.clientLeft,
+          originY: block.getBoundingClientRect().top + block.clientTop
+        });
+        offset += lines.length;
+      }
+    }
+  }
+
+  for (const item of measured) {
+    const images = [];
+    const sizes = [];
+    const positions = [];
+
+    for (let i = 0; i < item.lines.length; i++) {
+      const n = item.phase + i;
+      const line = item.lines[i];
+      const colour = Math.floor(n / 2) % 2 === 0 ? pal.c1 : pal.c2;
+      const dir = n % 2 === 0 ? 270 : 90;
+      const w = Math.max(1, line.right - line.left);
+      const h = Math.max(1, line.bottom - line.top);
+
+      images.push(`linear-gradient(${dir}deg, ${colour} 0%, ${item.base} ${fade}%)`);
+      sizes.push(`${w.toFixed(1)}px ${h.toFixed(1)}px`);
+      positions.push(
+        `${(line.left - item.originX).toFixed(1)}px ${(line.top - item.originY).toFixed(1)}px`
+      );
+    }
+
+    const st = item.block.style;
+    st.setProperty("background-image", images.join(", "));
+    st.setProperty("background-size", sizes.join(", "));
+    st.setProperty("background-position", positions.join(", "));
+    st.setProperty("background-repeat", "no-repeat");
+    plugin._wlPainted.add(item.block);
+  }
+
+  // Scrolling mounts and drops many blocks; do not hold detached ones forever.
+  if (plugin._wlPainted.size > 4000) {
+    for (const el of plugin._wlPainted) {
+      if (!el.isConnected) plugin._wlPainted.delete(el);
+    }
+  }
+}
+
+/** 32-bit FNV-1a of a string; stable across sessions. */
+function textHash(text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * The text boxes of one block, merged into visual lines. Ranges give a rect per
+ * line (and per inline run); rects that share a band are folded together.
+ */
+function measureLines(block) {
+  const nodes = [];
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+      let p = node.parentElement;
+      while (p && p !== block) {
+        if (NESTED_BLOCKS.has(p.tagName)) return NodeFilter.FILTER_REJECT;
+        p = p.parentElement;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+
+  let node = walker.nextNode();
+  while (node) {
+    nodes.push(node);
+    if (nodes.length > 4000) break;
+    node = walker.nextNode();
+  }
+  if (!nodes.length) return [];
+
+  const rects = [];
+  const range = document.createRange();
+  for (const text of nodes) {
+    range.selectNodeContents(text);
+    for (const r of range.getClientRects()) {
+      if (r.width < 0.5 || r.height < 0.5) continue;
+      rects.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+    }
+  }
+  range.detach?.();
+
+  if (!rects.length) return [];
+  rects.sort((a, b) => a.top - b.top || a.left - b.left);
+
+  const lines = [];
+  for (const r of rects) {
+    let hit = null;
+    for (let i = lines.length - 1; i >= 0 && i >= lines.length - 40; i--) {
+      const l = lines[i];
+      const overlap = Math.min(l.bottom, r.bottom) - Math.max(l.top, r.top);
+      const minHeight = Math.min(l.bottom - l.top, r.bottom - r.top);
+      if (overlap > minHeight * 0.5) {
+        hit = l;
+        break;
+      }
+    }
+    if (hit) {
+      hit.left = Math.min(hit.left, r.left);
+      hit.right = Math.max(hit.right, r.right);
+      hit.top = Math.min(hit.top, r.top);
+      hit.bottom = Math.max(hit.bottom, r.bottom);
+    } else {
+      lines.push({ ...r });
+    }
+  }
+
+  lines.sort((a, b) => a.top - b.top);
+  return lines;
+}
+
+function unpaintAll(plugin) {
+  const painted = plugin._wlPainted;
+  if (!painted || !painted.size) return;
+  for (const el of painted) {
+    if (!el.isConnected) {
+      painted.delete(el);
+      continue;
+    }
+    el.style.removeProperty("background-image");
+    el.style.removeProperty("background-size");
+    el.style.removeProperty("background-position");
+    el.style.removeProperty("background-repeat");
+  }
+  painted.clear();
+}
+
+function clearPainted(plugin) {
+  unpaintAll(plugin);
+  plugin._wlPaintSig = null;
+}
+
 export function teardown(plugin) {
   if (window.WaspLine) window.WaspLine.reset();
+  clearPainted(plugin);
 
   const body = document.body;
   body.classList.remove("waspline-line", "waspline-live", "waspline-headings");
-  for (const prop of ["--wl-color-1", "--wl-color-2", "--wl-size", "--wl-fade", "--wl-text"]) {
+  for (const prop of ["--wl-color-1", "--wl-color-2", "--wl-size", "--wl-fade", "--wl-fade-ch", "--wl-text"]) {
     body.style.removeProperty(prop);
   }
 
@@ -116,9 +376,12 @@ export function teardown(plugin) {
   plugin._wlSig = null;
 }
 
-/** "rgb(30, 30, 30)" -> "#1e1e1e", or null when transparent/unparseable. */
+/** "rgb(30, 30, 30)" or "#1e1e1e" -> "#1e1e1e", or null when unparseable. */
 function toHex(color) {
-  const m = /^rgba?\(([^)]+)\)$/i.exec((color || "").trim());
+  const text = (color || "").trim();
+  const hex = /^#([0-9a-f]{6})$/i.exec(text);
+  if (hex) return "#" + hex[1].toLowerCase();
+  const m = /^rgba?\(([^)]+)\)$/i.exec(text);
   if (!m) return null;
   const parts = m[1].split(",").map((n) => parseFloat(n));
   if (parts.length < 3 || parts.some((n) => !Number.isFinite(n))) return null;
@@ -140,8 +403,85 @@ function pageColors(el) {
     background = toHex(getComputedStyle(node).backgroundColor);
     node = node.parentElement;
   }
+  if (!background) {
+    // Obsidian's surfaces are often transparent; the theme variable is not.
+    const themed = toHex(getComputedStyle(document.body).getPropertyValue("--background-primary"));
+    background = themed || (document.body.classList.contains("theme-dark") ? "#1e1e1e" : "#ffffff");
+  }
   return {
-    background: background || "#ffffff",
+    background,
     textColor: toHex(getComputedStyle(el).color) || "#000000"
   };
+}
+
+/** The colours as they should actually be drawn, matching the extension. */
+function resolvePalette(s, theme) {
+  const bg = hexToRgb(theme.background) || { r: 255, g: 255, b: 255 };
+  const isDark = luminance(bg) < 0.18;
+
+  let c1 = hexToRgb(s.colors[0]) || { r: 0, g: 0, b: 255 };
+  let c2 = hexToRgb(s.colors[1]) || { r: 255, g: 0, b: 0 };
+  let base = hexToRgb(s.textColor || theme.textColor) || { r: 0, g: 0, b: 0 };
+
+  // paletteFor(): on a dark page the extension lifts the colours 45% toward
+  // white and the base 88%, or a saturated blue sits at ~1.8:1 contrast and
+  // reads as a thin smudge.
+  if (isDark && s.autoContrast) {
+    c1 = lighten(c1, 0.45);
+    c2 = lighten(c2, 0.45);
+    base = lighten(base, 0.88);
+  }
+
+  return { c1: rgbToHex(c1), c2: rgbToHex(c2), base: rgbToHex(base), isDark };
+}
+
+/** The view whose surface the colours should contrast against. */
+function readTheme(plugin) {
+  const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
+  let el = null;
+  if (view) {
+    el = view.getMode() === "preview" ? view.previewMode.containerEl : view.contentEl;
+  }
+  if (!el || !el.isConnected) {
+    el = document.querySelector(".markdown-preview-view") || document.body;
+  }
+  return pageColors(el);
+}
+
+function hexToRgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec((hex || "").trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function rgbToHex(c) {
+  return (
+    "#" +
+    [c.r, c.g, c.b]
+      .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+
+function mixRgb(a, b, t) {
+  return {
+    r: a.r + (b.r - a.r) * t,
+    g: a.g + (b.g - a.g) * t,
+    b: a.b + (b.b - a.b) * t
+  };
+}
+
+function lighten(c, amount) {
+  return mixRgb(c, { r: 255, g: 255, b: 255 }, amount);
+}
+
+// WCAG relative luminance, as used by the extension.
+function srgbToLinear(c) {
+  c = c / 255;
+  return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+
+function luminance(c) {
+  return 0.2126 * srgbToLinear(c.r) + 0.7152 * srgbToLinear(c.g) + 0.0722 * srgbToLinear(c.b);
 }

@@ -1,3 +1,4 @@
 node_modules/
-main.js
+# Build output only; src/main.js is the entry point and must be tracked.
+/main.js
 *.map
