@@ -54,20 +54,12 @@ function fadePercent(size) {
  * Repaint after scrolling.
  *
  * CodeMirror applies its viewport changes in its own measure cycle, which can
- * run after a plain repaint and take the inline layers with it, so the editor
- * is also queued through that cycle. The ordinary timer is kept as well:
- * requestAnimationFrame — which drives the measure loop — is throttled for a
- * hidden or minimised window.
+ * run after a plain repaint and take the inline layers with it. The rewrite is
+ * caught by the mutation observer in `watchEditorDom`, so this only has to
+ * schedule the timer; requesting a CodeMirror measure here would be redundant
+ * (and its write callback is not invoked in current Obsidian anyway).
  */
 export function requestEditorPaint(plugin) {
-  for (const sv of document.querySelectorAll(".markdown-source-view.mod-cm6")) {
-    if (!sv.isConnected || !sv.offsetParent) continue;
-    const content = sv.querySelector(".cm-content");
-    const cm = content && content.cmTile && content.cmTile.view;
-    if (cm && typeof cm.requestMeasure === "function") {
-      cm.requestMeasure({ write: () => apply(plugin) });
-    }
-  }
   requestRefresh(plugin);
 }
 
@@ -188,6 +180,7 @@ function paintLineGradients(plugin, s, fade, pal) {
     containers.push(el);
     watchScroller(plugin, el, () => requestRefresh(plugin));
     watchScroller(plugin, el.parentElement, () => requestRefresh(plugin));
+    watchPreviewDom(plugin, el);
   }
 
   // Anything that changes how a line is drawn invalidates every layer.
@@ -406,11 +399,29 @@ function measureLines(block) {
  * Repaint when a scroller moves. Listeners are attached to the scrolling
  * elements themselves: a `scroll` event is dispatched at its element and does
  * not reach the document, so a delegated listener never fires.
+ *
+ * The bookkeeping lives on the plugin, not on the element: a flag stored on the
+ * element outlives a plugin reload, and the reloaded plugin would then never
+ * attach its own listener.
  */
 function watchScroller(plugin, el, handler) {
-  if (!el || el._wlWatched) return;
-  el._wlWatched = true;
+  if (!el || !plugin._wlScrollers || plugin._wlScrollers.has(el)) return;
+  plugin._wlScrollers.add(el);
   plugin.registerDomEvent(el, "scroll", handler, { passive: true });
+}
+
+/**
+ * Repaint when Obsidian mounts or drops sections. Reading view renders only the
+ * window around the viewport, so scrolling replaces whole sections — and each
+ * new one arrives without its layers.
+ */
+function watchPreviewDom(plugin, container) {
+  const sizer = container.querySelector(".markdown-preview-sizer");
+  if (!sizer || !plugin._wlPreviewObservers || plugin._wlPreviewObservers.has(sizer)) return;
+  plugin._wlPreviewObservers.add(sizer);
+  const observer = new MutationObserver(() => requestRefresh(plugin));
+  observer.observe(sizer, { childList: true, subtree: true, characterData: true });
+  plugin.register(() => observer.disconnect());
 }
 
 /**
@@ -547,17 +558,35 @@ function paintEditorLines(plugin, s, fade, pal) {
 }
 
 /**
- * CodeMirror rewrites its line elements as the viewport moves and reuses them
- * for other lines, which drops the inline layers. Watching the content element
- * catches every such rewrite; attribute changes are ignored, so the styles this
- * plugin writes cannot feed back into the observer.
+ * CodeMirror rewrites and recycles its line elements while scrolling, which
+ * drops the inline layers. Its own measure hook (`requestMeasure`) is not
+ * usable here — the callback is never invoked in current Obsidian — so the
+ * rewrite itself is the trigger.
+ *
+ * The observer also watches `style`, because CodeMirror can rewrite a line's
+ * style attribute without touching its children. A mutation is only honoured
+ * when the element is left with no gradient, which is what keeps this plugin's
+ * own writes from feeding back into it.
  */
 function watchEditorDom(plugin, sv) {
-  const content = sv.querySelector(".cm-content");
-  if (!content || content._wlObserved) return;
-  content._wlObserved = true;
-  const observer = new MutationObserver(() => requestEditorPaint(plugin));
-  observer.observe(content, { childList: true, subtree: true, characterData: true });
+  const root = sv.querySelector(".cm-editor") || sv;
+  if (!plugin._wlEditorObservers || plugin._wlEditorObservers.has(root)) return;
+  plugin._wlEditorObservers.add(root);
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      const el = record.target;
+      if (record.type === "attributes" && el.nodeType === 1 && el.style.backgroundImage) continue;
+      requestEditorPaint(plugin);
+      return;
+    }
+  });
+  observer.observe(root, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["style", "class"]
+  });
   plugin.register(() => observer.disconnect());
 }
 

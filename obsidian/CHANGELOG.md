@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1
+
+- Colour no longer disappears while scrolling. CodeMirror rewrites its line
+  elements as the viewport moves, which dropped the inline layers; a mutation
+  observer on the editor now repaints as soon as that happens, and Reading view
+  repaints when Obsidian mounts new sections.
+- Repaint listeners are re-attached on every plugin load. The old bookkeeping
+  lived on the DOM elements, so after a reload the listener was never
+  registered again and repaints stopped.
+- Identical rhythm in both views, anchored to each block's own line in the note.
+
 ## 0.1.0
 
 - First release.

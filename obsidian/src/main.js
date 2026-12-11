@@ -18,6 +18,11 @@ export default class WaspLinePlugin extends Plugin {
     this._wlPaintSig = null;
     this._wlBlockSig = new WeakMap();
     this._wlEditorPainted = new Set();
+    // Which elements already have a listener/observer from *this* instance.
+    // Kept here rather than on the elements, so a reload re-registers them.
+    this._wlScrollers = new WeakSet();
+    this._wlEditorObservers = new WeakSet();
+    this._wlPreviewObservers = new WeakSet();
 
     this.addSettingTab(new WaspLineSettingTab(this.app, this));
 
