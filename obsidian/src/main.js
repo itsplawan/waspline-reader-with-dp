@@ -1,8 +1,9 @@
 import { Notice, Plugin } from "obsidian";
 
-// Shared core: the exact same file the Chrome extension ships. esbuild inlines
-// it at build time, so core improvements here reach the plugin automatically.
-import "../../extension/js/waspline.js";
+// Shared core: the exact same file the Chrome extension ships. See core.js:
+// the monorepo resolves it from extension/js, the release repository from its
+// vendored copy.
+import "./core.js";
 
 import { mergeSettings, WaspLineSettingTab } from "./settings.js";
 import { requestRefresh, teardown } from "./markdown.js";

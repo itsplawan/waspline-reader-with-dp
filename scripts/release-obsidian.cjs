@@ -3,6 +3,7 @@
 //
 //   node scripts/release-obsidian.cjs             # build, sync mirror, cut release
 //   node scripts/release-obsidian.cjs --dry-run   # build and package only
+//   node scripts/release-obsidian.cjs --stage     # build and stage the mirror layout locally
 //
 // Obsidian and BRAT read manifest.json, main.js and styles.css from the mirror's
 // release assets, so the mirror is generated from this repo on every publish and
@@ -20,11 +21,14 @@ const root = path.resolve(__dirname, "..");
 const pluginDir = path.join(root, "obsidian");
 const distDir = path.join(root, "dist", "obsidian");
 const mirrorDir = path.join(root, "dist", "mirror");
+const stageDir = path.join(root, "dist", "mirror-stage");
+const extensionCore = path.join(root, "extension", "js", "waspline.js");
 
 const OWNER = process.env.WASPLINE_OWNER || "itsplawan";
 const REPO = process.env.WASPLINE_MIRROR_REPO || "waspline-obsidian";
 const API = "https://api.github.com";
 const DRY_RUN = process.argv.includes("--dry-run");
+const STAGE_ONLY = process.argv.includes("--stage");
 
 const ASSETS = [
   ["manifest.json", "application/json"],
@@ -114,6 +118,98 @@ async function ensureRepo(token, description) {
   }
 }
 
+// The generated repository includes the plugin's source so it can be reviewed
+// and rebuilt, but it must be able to build without the rest of the monorepo.
+// These two files are therefore generated rather than copied: the core becomes
+// a vendored copy, and the build script stands alone.
+const MIRROR_CORE = `// The shared WaspLine core, vendored into this generated repository.
+// The monorepo imports the same file from extension/js.
+import "../vendor/waspline.js";
+`;
+
+const MIRROR_BUILD = `#!/usr/bin/env node
+// Standalone build for the generated WaspLine Reader repository.
+//
+// The monorepo produces the same bundle with scripts/build-obsidian.cjs; this
+// copy exists so the source in this repository can be rebuilt without the rest
+// of the monorepo.
+const path = require("node:path");
+const fs = require("node:fs");
+const esbuild = require("esbuild");
+
+const root = path.resolve(__dirname, "..");
+const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+const outfile = path.join(root, "main.js");
+
+esbuild.buildSync({
+  entryPoints: [path.join(root, "src", "main.js")],
+  outfile,
+  bundle: true,
+  format: "cjs",
+  platform: "browser",
+  target: ["es2020"],
+  external: ["obsidian"],
+  legalComments: "none",
+  sourcemap: false,
+  banner: {
+    js:
+      "/* WaspLine Reader " + manifest.version +
+      " — Copyright (C) 2026 Plawan — GPL-3.0-only — built from the WaspLine monorepo. Do not edit directly. */"
+  }
+});
+
+const bytes = fs.statSync(outfile).size;
+console.log("Built main.js (" + (bytes / 1024).toFixed(1) + " KB)");
+`;
+
+/** Add the source tree, vendored core and standalone build to a mirror tree. */
+function writeMirrorSources(dir, version) {
+  fs.cpSync(path.join(pluginDir, "src"), path.join(dir, "src"), {
+    recursive: true
+  });
+  fs.writeFileSync(path.join(dir, "src", "core.js"), MIRROR_CORE);
+
+  fs.mkdirSync(path.join(dir, "vendor"), { recursive: true });
+  fs.copyFileSync(extensionCore, path.join(dir, "vendor", "waspline.js"));
+
+  fs.mkdirSync(path.join(dir, "scripts"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "scripts", "build.cjs"), MIRROR_BUILD);
+
+  fs.copyFileSync(path.join(pluginDir, "CHANGELOG.md"), path.join(dir, "CHANGELOG.md"));
+
+  const shots = path.join(pluginDir, "screenshots");
+  if (fs.existsSync(shots)) {
+    fs.cpSync(shots, path.join(dir, "screenshots"), { recursive: true });
+  }
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(pluginDir, "package.json"), "utf8"));
+  const mirrorPkg = {
+    name: "waspline-obsidian",
+    version,
+    private: true,
+    description:
+      "WaspLine Reader for Obsidian: color-gradient reading for Markdown notes.",
+    scripts: { build: "node scripts/build.cjs" },
+    devDependencies: pkg.devDependencies
+  };
+  fs.writeFileSync(
+    path.join(dir, "package.json"),
+    JSON.stringify(mirrorPkg, null, 2) + "\n"
+  );
+}
+
+/** Assemble the mirror layout locally, without network access. */
+function stageMirror(version) {
+  fs.rmSync(stageDir, { recursive: true, force: true });
+  fs.mkdirSync(stageDir, { recursive: true });
+  for (const name of fs.readdirSync(distDir)) {
+    fs.copyFileSync(path.join(distDir, name), path.join(stageDir, name));
+  }
+  writeMirrorSources(stageDir, version);
+  fs.writeFileSync(path.join(stageDir, ".gitattributes"), "* -text\n");
+  console.log(`Staged mirror -> ${path.relative(root, stageDir)}`);
+}
+
 function syncMirror(files, token, version) {
   fs.rmSync(mirrorDir, { recursive: true, force: true });
   const cleanUrl = `https://github.com/${OWNER}/${REPO}.git`;
@@ -141,20 +237,11 @@ function syncMirror(files, token, version) {
   for (const [name] of files) {
     fs.copyFileSync(path.join(distDir, name), path.join(mirrorDir, name));
   }
+  writeMirrorSources(mirrorDir, version);
+
   // Obsidian reads these files verbatim; keep the mirror byte-for-byte rather
   // than letting a checkout rewrite line endings.
   fs.writeFileSync(path.join(mirrorDir, ".gitattributes"), "* -text\n");
-
-  // Obsidian looks for README.md beside the manifest; make the generated nature
-  // of the repo obvious to anyone who lands on it.
-  const readme = fs.readFileSync(path.join(distDir, "README.md"), "utf8");
-  const notice =
-    "> This repository is generated from " +
-    "[`itsplawan/waspline-reader-with-dp`](https://github.com/itsplawan/waspline-reader-with-dp). " +
-    "Do not edit it here: every release overwrites these files.\n\n";
-  if (!readme.startsWith("> This repository is generated")) {
-    fs.writeFileSync(path.join(mirrorDir, "README.md"), notice + readme);
-  }
 
   const status = execFileSync("git", ["status", "--porcelain"], { cwd: mirrorDir, encoding: "utf8" });
   if (!status.trim()) {
@@ -249,8 +336,13 @@ async function main() {
     return;
   }
 
+  if (STAGE_ONLY) {
+    stageMirror(version);
+    return;
+  }
+
   const token = gitToken();
-  await ensureRepo(token, "WaspLine Reader — colour-gradient reading for Obsidian (Markdown and PDF).");
+  await ensureRepo(token, "WaspLine Reader — color-gradient reading for Markdown notes in Obsidian.");
 
   const files = fs.readdirSync(distDir).map((name) => [name, ""]);
   const pushed = syncMirror(files, token, version);
