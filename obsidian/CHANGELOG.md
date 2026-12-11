@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2
+
+- First submission to the Obsidian Community directory.
+- The release repository now includes the plugin source and a standalone build,
+  so the code can be reviewed and rebuilt.
+- The description now says Markdown only; PDF support lands in 0.2.0.
+- `minAppVersion` raised to 1.15.1, the version the section anchor and editor
+  measurement are verified against.
+- Licensed under GPL-3.0-only, with upstream notices in `NOTICE.md`.
+
 ## 0.1.1
 
 - Colour no longer disappears while scrolling. CodeMirror rewrites its line

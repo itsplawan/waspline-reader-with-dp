@@ -15,7 +15,7 @@ execFileSync(process.execPath, [path.join(__dirname, "build-obsidian.cjs")], {
   stdio: "inherit"
 });
 
-const files = ["manifest.json", "main.js", "styles.css", "versions.json", "README.md", "LICENSE"];
+const files = ["manifest.json", "main.js", "styles.css", "versions.json", "README.md", "LICENSE", "NOTICE.md"];
 for (const name of files) {
   const from = path.join(pluginDir, name);
   if (!fs.existsSync(from)) {

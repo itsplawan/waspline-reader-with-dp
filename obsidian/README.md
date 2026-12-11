@@ -1,56 +1,42 @@
-# WaspLine Reader (Obsidian)
+# WaspLine Reader
 
-Colour-gradient reading for Obsidian on desktop, iPad and iPhone.
+Color-gradient reading for Obsidian on desktop, iPad and iPhone. Each line of a
+note starts in blue or red, fades into the text color across that line's own
+width, and the side alternates line by line — the same effect as the WaspLine
+browser extension.
 
-Phase 1 (this build) covers Markdown notes. The PDF reader is the next phase;
-it reuses the same rendering core as the browser extension.
+This release covers **Markdown notes** in Reading view and the editor. A PDF
+reader is the next phase and will reuse the same rendering core.
 
-## Build
+| Reading view | Editor |
+| --- | --- |
+| ![Reading view with a blue-to-red gradient per line](screenshots/reading-dark.png) | ![Editor with the same per-line gradient](screenshots/editor-dark.png) |
 
-```bash
-npm install --prefix obsidian
-node scripts/build-obsidian.cjs
-```
+## Install
 
-That writes `obsidian/main.js`. Obsidian needs three files side by side in
-`.obsidian/plugins/waspline-reader/`:
+### Community plugins
 
-- `manifest.json`
-- `main.js`
-- `styles.css`
+Once the plugin is listed:
 
-## Install on a phone (BRAT)
+1. Obsidian → **Settings** → **Community plugins** → **Browse**.
+2. Search for **WaspLine Reader** and select **Install**.
+3. Select **Enable**.
+
+### BRAT (beta)
 
 1. Obsidian → Settings → Community plugins → Browse → install **BRAT**.
 2. BRAT → *Add beta plugin* → `itsplawan/waspline-obsidian`.
 3. Enable **WaspLine Reader**, then open a note in Reading view.
 
-## Releasing
+### Manual
 
-Obsidian and BRAT read `manifest.json`, `main.js` and `styles.css` from the
-mirror repo [`itsplawan/waspline-obsidian`](https://github.com/itsplawan/waspline-obsidian),
-which is generated — never edit it by hand.
+Copy `manifest.json`, `main.js` and `styles.css` into
+`<Vault>/.obsidian/plugins/waspline-reader/` and enable the plugin.
 
-```bash
-npm run release --prefix obsidian      # build, sync mirror, cut the release
-npm run package --prefix obsidian      # build into dist/obsidian only
-```
+## Use
 
-The script builds `main.js` from `obsidian/src` (inlining the shared core),
-copies the plugin files to the mirror, and attaches them to a release tagged
-with the manifest version. Publishing is idempotent: running it twice with no
-source changes leaves the mirror alone.
-
-Pushing a tag such as `obsidian-v0.1.0` runs the same script in CI. That path
-needs a token with `repo` scope on the mirror stored as the
-`OBSIDIAN_MIRROR_TOKEN` secret, because the workflow's own `GITHUB_TOKEN`
-cannot write to another repository; without the secret the tag only builds.
-
-To publish a new version: bump `version` in `manifest.json`, add the version to
-`versions.json` (mapping to its `minAppVersion`), add a `CHANGELOG.md` section,
-then run the release script and commit.
-
-## Settings
+Use the ribbon icon or the **Toggle WaspLine** command to turn the effect on and
+off. The **Re-apply WaspLine** command repaints the current view.
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -65,7 +51,7 @@ then run the release script and commit.
 
 ## How the gradient is drawn
 
-Reading view is painted line by line, matching the extension's text view:
+Reading view is painted line by line, matching the extension's PDF text view:
 
 - one colour per visual line, `linear-gradient(dir, colour, text)` across that
   line's own width;
@@ -95,10 +81,45 @@ The clip is applied only to elements that were actually painted (they carry a
 `data-wl-painted` attribute), so anything the plugin leaves alone keeps its
 normal text colour rather than turning transparent.
 
-## How the shared core works
+## Privacy
 
-`obsidian/src/main.js` imports `../../extension/js/waspline.js` directly. The
-build inlines it, so a fix to the Chrome core is picked up by the next plugin
-build with no copy step and no drift. `waspline.js` accepts an optional `root`
-element; the plugin passes the note's preview container so the effect never
-touches Obsidian's own UI.
+The plugin runs entirely inside Obsidian. It does not collect telemetry, make
+network requests, or read files outside your vault.
+
+## Build from source
+
+The source lives in the
+[`waspline-reader-with-dp`](https://github.com/itsplawan/waspline-reader-with-dp)
+monorepo under `obsidian/`. This repository is generated from it and includes
+the plugin source and a standalone build so the code can be reviewed and
+rebuilt:
+
+```bash
+npm install
+npm run build
+```
+
+That writes `main.js`. Obsidian needs `manifest.json`, `main.js` and
+`styles.css` side by side in the plugin folder.
+
+## License
+
+Copyright (C) 2026 Plawan.
+
+This plugin is free software: you can redistribute it and/or modify it under
+the terms of the **GNU General Public License, version 3 only**, as published by
+the Free Software Foundation. See [`LICENSE`](LICENSE).
+
+Derivative works must be distributed under GPL-3.0-only, must keep the copyright
+and license notices, and must make their complete corresponding source
+available.
+
+The WaspLine core is derived from [corollari/waspline-reader](https://github.com/corollari/waspline-reader)
+(The Unlicense); PDF.js (Apache-2.0) will be credited when the PDF view ships.
+See [`NOTICE.md`](NOTICE.md).
+
+## Source repository
+
+This repository is generated from
+[`itsplawan/waspline-reader-with-dp`](https://github.com/itsplawan/waspline-reader-with-dp)
+and is overwritten on every release. Do not edit it here.

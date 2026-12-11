@@ -43,7 +43,7 @@ const result = esbuild.buildSync({
   sourcemap: false,
   metafile: true,
   banner: {
-    js: `/* WaspLine Reader ${manifest.version} — built from the WaspLine monorepo. Do not edit directly. */`
+    js: `/* WaspLine Reader ${manifest.version} — Copyright (C) 2026 Plawan — GPL-3.0-only — built from the WaspLine monorepo. Do not edit directly. */`
   }
 });
 
