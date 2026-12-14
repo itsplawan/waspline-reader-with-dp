@@ -473,3 +473,52 @@ body.waspline-line .markdown-preview-view .callout :is(p, li) {
     margin-bottom: 14px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Floating action button
+   A corner button that opens the current PDF with WaspLine Reader (in the same
+   tab) or toggles WaspLine on a note.
+   --------------------------------------------------------------------------- */
+
+.wl-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 200;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+
+.wl-fab:hover {
+  background: var(--interactive-accent-hover);
+}
+
+.wl-fab.is-hidden {
+  display: none;
+}
+
+.wl-fab-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wl-fab-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+body.is-mobile .wl-fab {
+  right: 16px;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+}

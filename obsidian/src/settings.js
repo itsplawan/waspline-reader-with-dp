@@ -17,7 +17,9 @@ export const DEFAULT_SETTINGS = {
   invertPdf: null,
   // Markdown surface style, independent of the Obsidian theme:
   // null follows the theme, true forces a dark surface, false forces light.
-  invertMarkdown: null
+  invertMarkdown: null,
+  // A small floating button that toggles WaspLine on a note or opens a PDF.
+  showFab: true
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -42,6 +44,7 @@ export function mergeSettings(raw) {
   if (data.invertMarkdown === null || typeof data.invertMarkdown === "boolean") {
     out.invertMarkdown = data.invertMarkdown;
   }
+  if (typeof data.showFab === "boolean") out.showFab = data.showFab;
 
   if (Array.isArray(data.colors) && data.colors.length === 2) {
     out.colors = data.colors.map((c, i) => (HEX.test(c) ? c : DEFAULT_SETTINGS.colors[i]));
@@ -215,6 +218,18 @@ export class WaspLineSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         });
       });
+
+    new Setting(containerEl)
+      .setName("Floating button")
+      .setDesc(
+        "Show a small button in the corner: it opens the current PDF with WaspLine Reader (in the same tab) or toggles WaspLine on a note."
+      )
+      .addToggle((t) =>
+        t.setValue(this.plugin.settings.showFab).onChange(async (v) => {
+          this.plugin.settings.showFab = v;
+          await this.plugin.saveSettings();
+        })
+      );
 
     new Setting(containerEl).addButton((b) =>
       b.setButtonText("Reset to defaults").onClick(async () => {

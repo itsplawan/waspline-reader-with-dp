@@ -45,10 +45,16 @@ Copy `manifest.json`, `main.js` and `styles.css` into
 Use the ribbon icon or the **Toggle WaspLine** command to turn the effect on and
 off. The **Re-apply WaspLine** command repaints the current view.
 
+A small **floating button** in the corner does the right thing for the file
+you are looking at: on a note it toggles WaspLine, on a PDF it opens the
+document in WaspLine Reader. Opening a PDF replaces Obsidian's own PDF tab in
+place, so the document does not end up open twice. Turn the button off in the
+settings if you prefer the commands.
+
 To read a PDF, right-click it in the file list and choose **Open with WaspLine
-Reader**, or open it and run the command with the same name. The PDF opens in
-its own tab with the original page layout, and the gradient is painted into the
-glyphs of each page.
+Reader**, open it and run the command with the same name, or use the floating
+button. The PDF opens in its own tab with the original page layout, and the
+gradient is painted into the glyphs of each page.
 
 The PDF view has the same top bar as the extension: previous / next and a
 jump-to-page input with the total, the zoom group with **Fit width**, and the
@@ -74,6 +80,7 @@ does the same for Reading view and the editor.
 | Include headings | off | In Markdown, off keeps headings plain and easy to scan; PDF pages are always coloured |
 | Markdown surface style | Auto | Auto follows the theme; Always dark / Always light override it without touching Obsidian's theme |
 | PDF page style | Auto | Auto inverts in a dark theme; Always inverted / Always as authored override it without touching Obsidian's theme |
+| Floating button | on | Corner button: toggles WaspLine on a note, opens a PDF in WaspLine Reader |
 
 PDFs use **Enable**, the colours, **Gradient length** and **Auto contrast**. The
 rendering mode, scope and headings settings apply to Markdown only.

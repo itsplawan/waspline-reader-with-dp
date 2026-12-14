@@ -1,4 +1,4 @@
-import { Notice, Plugin, TFile } from "obsidian";
+import { Notice, Plugin, TFile, setIcon } from "obsidian";
 
 // Must be evaluated before PDF.js, which uses Promise.withResolvers() at load.
 import "./polyfills.js";
@@ -77,6 +77,8 @@ export default class WaspLinePlugin extends Plugin {
       })
     );
 
+    this.setupFloatingButton();
+
     const resurface = () => requestRefresh(this);
     // A view that has just been opened or switched is still laying out when the
     // first event arrives, so schedule one more pass after it settles.
@@ -106,11 +108,16 @@ export default class WaspLinePlugin extends Plugin {
   onunload() {
     this._wlOff = true;
     window.clearTimeout(this._wlLate);
+    if (this._wlFab) {
+      this._wlFab.remove();
+      this._wlFab = null;
+    }
     teardown(this);
   }
 
   async saveSettings() {
     await this.saveData(this.settings);
+    this.updateFab();
     requestRefresh(this);
     refreshPdfViews(this);
   }
@@ -119,5 +126,78 @@ export default class WaspLinePlugin extends Plugin {
     this.settings.enabled = !this.settings.enabled;
     void this.saveSettings();
     new Notice(`WaspLine ${this.settings.enabled ? "on" : "off"}`);
+  }
+
+  /**
+   * A small floating button: for a PDF it opens the file in the WaspLine PDF
+   * view (replacing Obsidian's native tab, so no duplicate is left behind);
+   * for a note it toggles the WaspLine effect.
+   */
+  setupFloatingButton() {
+    const btn = document.body.createEl("button", {
+      cls: "wl-fab",
+      attr: { type: "button", "aria-label": "WaspLine Reader" }
+    });
+    this._wlFabIcon = btn.createSpan({ cls: "wl-fab-icon" });
+    this._wlFab = btn;
+
+    this.registerDomEvent(btn, "click", () => this.activateReader());
+
+    // The icon follows the active file; show the button only when it can act.
+    const sync = () => this.updateFab();
+    this.registerEvent(this.app.workspace.on("active-leaf-change", sync));
+    this.registerEvent(this.app.workspace.on("file-open", sync));
+    this.registerEvent(this.app.workspace.on("layout-change", sync));
+    this.updateFab();
+  }
+
+  /** The active file, when it is something the floating button can handle. */
+  activeTarget() {
+    const workspace = this.app.workspace;
+    let file = workspace.getActiveFile();
+    if (!(file instanceof TFile)) {
+      // Views that are not file-backed (our own PDF view, for one) still expose
+      // the file through their state.
+      const view = workspace.activeLeaf && workspace.activeLeaf.view;
+      if (view) {
+        if (view.file instanceof TFile) file = view.file;
+        else {
+          const state = typeof view.getState === "function" ? view.getState() : null;
+          if (state && state.file) file = this.app.vault.getAbstractFileByPath(state.file);
+        }
+      }
+    }
+    if (!(file instanceof TFile)) return null;
+    const ext = file.extension.toLowerCase();
+    if (ext === "pdf") return { file, kind: "pdf" };
+    if (ext === "md" || ext === "markdown") return { file, kind: "markdown" };
+    return null;
+  }
+
+  updateFab() {
+    const btn = this._wlFab;
+    if (!btn) return;
+    const show = this.settings.showFab !== false && !!this.activeTarget();
+    btn.classList.toggle("is-hidden", !show);
+    const target = this.activeTarget();
+    const icon = !target ? "highlighter" : target.kind === "pdf" ? "file-text" : "highlighter";
+    if (this._wlFabIcon && this._wlFabIcon.dataset.icon !== icon) {
+      this._wlFabIcon.empty();
+      setIcon(this._wlFabIcon, icon);
+      this._wlFabIcon.dataset.icon = icon;
+    }
+    const label =
+      target && target.kind === "pdf"
+        ? "Open this PDF with WaspLine Reader"
+        : "Toggle WaspLine";
+    btn.setAttribute("title", label);
+    btn.setAttribute("aria-label", label);
+  }
+
+  activateReader() {
+    const target = this.activeTarget();
+    if (!target) return;
+    if (target.kind === "pdf") void openPdf(this, target.file);
+    else this.toggle();
   }
 }

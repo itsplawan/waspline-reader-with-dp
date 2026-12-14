@@ -1399,18 +1399,51 @@ export function refreshPdfViews(plugin) {
   }
 }
 
-/** Open a PDF in a tab, reusing an existing WaspLine tab for the same file. */
+/** True when a leaf's view is showing this exact file. */
+function viewShowsFile(view, file) {
+  if (!view) return false;
+  if (view.file && view.file.path === file.path) return true;
+  const state = typeof view.getState === "function" ? view.getState() : null;
+  return !!(state && state.file === file.path);
+}
+
+/**
+ * Open a PDF in the WaspLine view without leaving a duplicate tab behind.
+ *
+ * `openFile` hands PDFs to Obsidian's own PDF view first, which used to stay
+ * open next to ours. The active leaf is therefore reused when it already shows
+ * this file, and any other copy of the file is closed, so exactly one tab for
+ * the document remains.
+ */
 export async function openPdf(plugin, file) {
-  for (const leaf of plugin.app.workspace.getLeavesOfType(PDF_VIEW_TYPE)) {
-    if (leaf.view && leaf.view.file && leaf.view.file.path === file.path) {
-      plugin.app.workspace.setActiveLeaf(leaf, { focus: true });
-      return;
+  const workspace = plugin.app.workspace;
+  const waspline = workspace
+    .getLeavesOfType(PDF_VIEW_TYPE)
+    .filter((leaf) => viewShowsFile(leaf.view, file));
+  const native = workspace
+    .getLeavesOfType("pdf")
+    .filter((leaf) => viewShowsFile(leaf.view, file));
+  const active = workspace.activeLeaf;
+
+  const state = { type: PDF_VIEW_TYPE, state: { file: file.path }, active: true };
+
+  if (active && viewShowsFile(active.view, file)) {
+    // Convert the tab the file is already open in (typically the native PDF
+    // view) in place, then drop the rest.
+    await active.setViewState(state);
+    for (const leaf of [...waspline, ...native]) {
+      if (leaf !== active) leaf.detach();
     }
+    return;
   }
-  const leaf = plugin.app.workspace.getLeaf("tab");
-  await leaf.setViewState({
-    type: PDF_VIEW_TYPE,
-    state: { file: file.path },
-    active: true
-  });
+
+  if (waspline.length) {
+    for (const leaf of native) leaf.detach();
+    workspace.setActiveLeaf(waspline[0], { focus: true });
+    return;
+  }
+
+  for (const leaf of native) leaf.detach();
+  const leaf = workspace.getLeaf("tab");
+  await leaf.setViewState(state);
 }

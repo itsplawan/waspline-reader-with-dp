@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- A small floating button in the corner: on a PDF it opens the document in
+  WaspLine Reader, on a note it toggles WaspLine. Turn it off in the settings.
+- Opening a PDF no longer leaves a duplicate tab: the tab the file is already
+  open in (Obsidian's own PDF view) is converted in place, and any other copy
+  of the same file is closed.
+- The button sits above the mobile toolbar, with a safe-area inset.
+
 ## 0.4.0
 
 - The Markdown Reading view now has a slim top bar with the **WaspLine** and
