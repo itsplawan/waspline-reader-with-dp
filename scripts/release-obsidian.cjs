@@ -71,6 +71,7 @@ function gitToken() {
 async function api(token, method, route, body) {
   const res = await fetch(route.startsWith("http") ? route : API + route, {
     method,
+    signal: AbortSignal.timeout(20000),
     headers: {
       Authorization: `token ${token}`,
       Accept: "application/vnd.github+json",
@@ -312,18 +313,17 @@ async function waitForRun(token, sha, version) {
   const started = Date.now();
   let run = null;
   while (Date.now() - started < WAIT_MS) {
-    if (!run) {
-      const data = await api(
-        token,
-        "GET",
-        `/repos/${OWNER}/${REPO}/actions/runs?per_page=30`
-      );
-      run = data.workflow_runs.find(
-        (item) =>
-          item.head_sha === sha &&
-          (item.head_branch === version || item.event === "push")
-      );
-    }
+    // Re-fetch every time: a run found while queued never advances otherwise.
+    const data = await api(
+      token,
+      "GET",
+      `/repos/${OWNER}/${REPO}/actions/runs?per_page=30`
+    );
+    run = data.workflow_runs.find(
+      (item) =>
+        item.head_sha === sha &&
+        (item.head_branch === version || item.event === "push")
+    );
     if (run && run.status === "completed") {
       if (run.conclusion !== "success") {
         throw new Error(`Release workflow ${run.conclusion}: ${run.html_url}`);
