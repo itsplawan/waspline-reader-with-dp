@@ -1,4 +1,7 @@
-import { Notice, Plugin } from "obsidian";
+import { Notice, Plugin, TFile } from "obsidian";
+
+// Must be evaluated before PDF.js, which uses Promise.withResolvers() at load.
+import "./polyfills.js";
 
 // Shared core: the exact same file the Chrome extension ships. See core.js:
 // the monorepo resolves it from extension/js, the release repository from its
@@ -7,6 +10,12 @@ import "./core.js";
 
 import { mergeSettings, WaspLineSettingTab } from "./settings.js";
 import { requestRefresh, teardown } from "./markdown.js";
+import {
+  openPdf,
+  PDF_VIEW_TYPE,
+  refreshPdfViews,
+  WaspLinePdfView
+} from "./pdf.js";
 
 export default class WaspLinePlugin extends Plugin {
   async onload() {
@@ -27,6 +36,8 @@ export default class WaspLinePlugin extends Plugin {
 
     this.addSettingTab(new WaspLineSettingTab(this.app, this));
 
+    this.registerView(PDF_VIEW_TYPE, (leaf) => new WaspLinePdfView(leaf, this));
+
     this.addRibbonIcon("highlighter", "Toggle WaspLine", () => this.toggle());
 
     this.addCommand({
@@ -41,6 +52,31 @@ export default class WaspLinePlugin extends Plugin {
       callback: () => requestRefresh(this)
     });
 
+    this.addCommand({
+      id: "open-pdf",
+      name: "Open current PDF with WaspLine Reader",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension.toLowerCase() !== "pdf") return false;
+        if (!checking) void openPdf(this, file);
+        return true;
+      }
+    });
+
+    // The native PDF view is opaque to plugins, so a PDF is opened here from
+    // the file menu (or the command) and coloured by this view instead.
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (!(file instanceof TFile) || file.extension.toLowerCase() !== "pdf") return;
+        menu.addItem((item) =>
+          item
+            .setTitle("Open with WaspLine Reader")
+            .setIcon("highlighter")
+            .onClick(() => void openPdf(this, file))
+        );
+      })
+    );
+
     const resurface = () => requestRefresh(this);
     // A view that has just been opened or switched is still laying out when the
     // first event arrives, so schedule one more pass after it settles.
@@ -52,6 +88,12 @@ export default class WaspLinePlugin extends Plugin {
     this.registerEvent(this.app.workspace.on("layout-change", resurfaceSoon));
     this.registerEvent(this.app.workspace.on("active-leaf-change", resurfaceSoon));
     this.registerEvent(this.app.workspace.on("file-open", resurfaceSoon));
+    this.registerEvent(
+      this.app.workspace.on("css-change", () => {
+        requestRefresh(this);
+        refreshPdfViews(this);
+      })
+    );
 
     // The editor is virtualised too: CodeMirror recycles its line elements as
     // the viewport moves, so scrolling and resizing have to repaint. The
@@ -70,6 +112,7 @@ export default class WaspLinePlugin extends Plugin {
   async saveSettings() {
     await this.saveData(this.settings);
     requestRefresh(this);
+    refreshPdfViews(this);
   }
 
   toggle() {

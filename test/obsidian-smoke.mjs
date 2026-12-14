@@ -14,12 +14,14 @@ class Notice {}
 class MarkdownView {}
 class PluginSettingTab {}
 class Setting {}
+class ItemView {}
+class TFile {}
 
 const Module = require("node:module");
 const originalLoad = Module._load;
 Module._load = function (request, parent, isMain) {
   if (request === "obsidian") {
-    return { Plugin, Notice, MarkdownView, PluginSettingTab, Setting };
+    return { Plugin, Notice, MarkdownView, PluginSettingTab, Setting, ItemView, TFile };
   }
   return originalLoad.call(this, request, parent, isMain);
 };

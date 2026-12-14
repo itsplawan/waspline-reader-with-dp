@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0
+
+- A PDF reader for the vault: right-click a PDF and choose **Open with WaspLine
+  Reader**, or run the command of the same name.
+- PDFs keep their original page layout, fonts, images and colours. PDF.js paints
+  each page into a canvas; the gradient is baked into the glyphs, and a
+  transparent text layer keeps selection working. This also fixes Devanagari,
+  whose shaping is lost when text is extracted and reflowed.
+- Each page restarts the line rhythm at its first line.
+- A fit-width toolbar with zoom controls; pages are rendered lazily as they
+  reach the viewport.
+- Scanned pages are shown as images with a badge instead of an empty page.
+- Dark themes invert the page like the extension does, keeping colours readable.
+- PDF.js is bundled into `main.js` and runs its worker from a local Blob. No
+  extra files, no network requests, nothing leaves the vault.
+- The plugin now logs nothing: console output is stripped from the build.
+
 ## 0.1.2
 
 - First submission to the Obsidian Community directory.

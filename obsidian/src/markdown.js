@@ -45,7 +45,7 @@ export function requestRefresh(plugin) {
  * so the default 50 fades across the whole line and 100 leaves it half
  * coloured at the far edge.
  */
-function fadePercent(size) {
+export function fadePercent(size) {
   const s = Math.max(0, Math.min(100, Number(size) || 0));
   return Math.max(0, Math.min(200, (s / 50) * 100));
 }
@@ -89,7 +89,7 @@ export function apply(plugin) {
   body.style.setProperty("--wl-fade", fade.toFixed(1) + "%");
 
   // Reading view: every visual line is painted on its own, exactly like the
-  // extension's PDF text view.
+  // extension's reader.
   if (lineMode && inReading) paintLineGradients(plugin, s, fade, pal);
   else clearPainted(plugin);
 
@@ -159,7 +159,7 @@ export function apply(plugin) {
 }
 
 /**
- * Paint one gradient per visual line, copying the extension's text view:
+ * Paint one gradient per visual line, copying the extension's reader:
  *
  *   active = floor(line / 2) % 2 ? colour2 : colour1
  *   dir    = line % 2 === 0 ? 270deg : 90deg
@@ -292,7 +292,7 @@ function paintLineGradients(plugin, s, fade, pal) {
       const w = Math.max(1, line.right - line.left);
       const h = Math.max(1, line.bottom - line.top);
 
-      images.push(`linear-gradient(${dir}deg, ${colour} 0%, ${item.base} ${fade}%)`);
+      images.push(lineGradient(colour, item.base, fade, dir));
       sizes.push(`${w.toFixed(1)}px ${h.toFixed(1)}px`);
       positions.push(
         `${(line.left - item.originX).toFixed(1)}px ${(line.top - item.originY).toFixed(1)}px`
@@ -664,7 +664,7 @@ function toHex(color) {
 }
 
 /** Resolve the effective page background and text colour for contrast. */
-function pageColors(el) {
+export function pageColors(el) {
   let node = el;
   let background = null;
   while (node && !background) {
@@ -683,7 +683,7 @@ function pageColors(el) {
 }
 
 /** The colours as they should actually be drawn, matching the extension. */
-function resolvePalette(s, theme) {
+export function resolvePalette(s, theme) {
   const bg = hexToRgb(theme.background) || { r: 255, g: 255, b: 255 };
   const isDark = luminance(bg) < 0.18;
 
@@ -732,7 +732,7 @@ function rgbToHex(c) {
   );
 }
 
-function mixRgb(a, b, t) {
+export function mixRgb(a, b, t) {
   return {
     r: a.r + (b.r - a.r) * t,
     g: a.g + (b.g - a.g) * t,
@@ -752,4 +752,35 @@ function srgbToLinear(c) {
 
 function luminance(c) {
   return 0.2126 * srgbToLinear(c.r) + 0.7152 * srgbToLinear(c.g) + 0.0722 * srgbToLinear(c.b);
+}
+
+/** The same one-line gradient the extension draws. */
+export function lineGradient(colour, base, fade, dir) {
+  return `linear-gradient(${dir}deg, ${colour} 0%, ${base} ${fade}%)`;
+}
+
+/**
+ * Palette for text drawn into a PDF page canvas.
+ *
+ * The canvas is painted the way the document was authored, then the whole page
+ * is inverted by CSS in dark mode (exactly like the extension). So a line's
+ * base colour has to follow the *page* behind it, not the reader's theme: black
+ * on white paper, white on a dark banner, and never the reader's surface.
+ * Colours are lifted only when the page itself is dark, like `paletteFor`.
+ */
+export function pagePalette(settings, isDark) {
+  let c1 = hexToRgb(settings.colors[0]) || { r: 0, g: 0, b: 255 };
+  let c2 = hexToRgb(settings.colors[1]) || { r: 255, g: 0, b: 0 };
+  let base = isDark ? { r: 255, g: 255, b: 255 } : { r: 0, g: 0, b: 0 };
+  if (isDark && settings.autoContrast) {
+    c1 = lighten(c1, 0.45);
+    c2 = lighten(c2, 0.45);
+    base = lighten(base, 0.88);
+  }
+  return { c1, c2, base };
+}
+
+/** CSS colour for an RGB object. */
+export function rgbCss(c) {
+  return `rgb(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)})`;
 }

@@ -154,10 +154,12 @@ export class WaspLineSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Include headings")
       .addToggle((t) =>
-        t.setValue(this.plugin.settings.includeHeadings).onChange(async (v) => {
-          this.plugin.settings.includeHeadings = v;
-          await this.plugin.saveSettings();
-        })
+        t
+          .setValue(this.plugin.settings.includeHeadings)
+          .onChange(async (v) => {
+            this.plugin.settings.includeHeadings = v;
+            await this.plugin.saveSettings();
+          })
       );
 
     new Setting(containerEl).addButton((b) =>

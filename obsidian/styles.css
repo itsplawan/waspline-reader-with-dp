@@ -2,7 +2,7 @@
    Both views are painted per visual line at runtime (paintLineGradients and
    paintEditorLines): each line gets one colour fading into the text colour
    across that line's own width, the side flipping every line and the colour
-   swapping every two lines — the same rhythm as the extension's PDF text view.
+   swapping every two lines — the same rhythm as the extension.
 
    The stylesheet only supplies the text clip, and only for elements that were
    actually painted. An element that was not painted therefore keeps its normal
@@ -34,4 +34,246 @@ body.waspline-live .markdown-source-view.mod-cm6 .cm-line[data-wl-painted] :is(c
 /* Callouts and embeds read better without a gradient over their chrome. */
 body.waspline-line .markdown-preview-view .callout :is(p, li) {
   -webkit-text-fill-color: revert;
+}
+
+/* ---------------------------------------------------------------------------
+   PDF view
+   Pages are painted by PDF.js exactly as authored, so the stylesheet is the
+   PDF.js page/text-layer contract plus a canvas inversion for dark themes.
+   The gradient itself is baked into the canvas, never set here.
+   --------------------------------------------------------------------------- */
+
+.wl-pdf {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+
+.wl-pdf-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.wl-pdf-pages {
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-pdf-zoomgroup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wl-pdf-btn {
+  height: 26px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.wl-pdf-btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+.wl-pdf-btn.is-active {
+  border-color: var(--interactive-accent);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.wl-pdf-zoom {
+  min-width: 42px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-pdf-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 20px 64px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.wl-pdf-page {
+  --scale-factor: 1;
+  --user-unit: 1;
+  --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: relative;
+  margin: 0 auto 18px;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+  contain: layout paint style;
+}
+
+body.theme-dark .wl-pdf-page {
+  background: #1e1e1e;
+}
+
+.wl-pdf-page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 1px;
+}
+
+/* The page is painted as authored (a white sheet), then inverted for a dark
+   theme. The line colours are chosen against the *authored* page, exactly like
+   the extension, so they survive this inversion. */
+body.theme-dark .wl-pdf-page canvas {
+  filter: invert(0.92) hue-rotate(180deg);
+}
+
+.wl-pdf-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.wl-pdf-page-error {
+  color: var(--text-error);
+}
+
+.wl-pdf-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--background-modifier-border);
+  border-top-color: var(--text-muted);
+  border-radius: 50%;
+  animation: wl-pdf-spin 0.9s linear infinite;
+}
+
+@keyframes wl-pdf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wl-pdf-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(20, 20, 20, 0.78);
+  color: #ffffff;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.wl-pdf-state {
+  max-width: 54rem;
+  margin: 18vh auto 0;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* ---------- PDF.js 6 text layer (adapted from pdf_viewer.css) ---------- */
+
+.wl-pdf .textLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: clip;
+  opacity: 1;
+  color-scheme: only light;
+  text-align: initial;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.wl-pdf .textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+
+.wl-pdf .textLayer > :not(.markedContent),
+.wl-pdf .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x))
+    scale(var(--min-font-size-inv));
+}
+
+.wl-pdf .textLayer .markedContent {
+  display: contents;
+}
+
+.wl-pdf .textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+
+.wl-pdf .textLayer.selecting .endOfContent {
+  top: 0;
+}
+
+.wl-pdf .textLayer ::selection {
+  background: rgba(0, 0, 255, 0.25);
+  color: transparent;
+}
+
+.wl-pdf .textLayer br::selection {
+  background: transparent;
+}
+
+@media (max-width: 640px) {
+  .wl-pdf-toolbar {
+    padding: 5px 8px;
+  }
+
+  .wl-pdf-scroll {
+    padding: 10px 10px 56px;
+  }
+
+  .wl-pdf-page {
+    margin-bottom: 14px;
+  }
 }

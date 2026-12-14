@@ -25,14 +25,15 @@ and the bundled upstream projects) keep their own terms.
   content script. The upstream work is public domain; this plugin's
   modifications to it are licensed under GPL-3.0-only.
 
-## PDF.js (planned)
+## PDF.js
 
 - Author: Mozilla and contributors
 - Upstream: <https://github.com/mozilla/pdf.js>
 - License: Apache-2.0
-- PDF.js is Apache-2.0, which is compatible with GPL-3.0. When the PDF view
-  ships, its license text and notices will be included in this repository and
-  in the bundle.
+- Version 6.5.438, unmodified, vendored under `vendor/pdfjs/` and compiled into
+  `main.js`. Its license text is included at `vendor/pdfjs/LICENSE`.
+- Apache-2.0 is compatible with GPL-3.0; the plugin as a whole is distributed
+  under GPL-3.0-only.
 
 ## Generated repository
 

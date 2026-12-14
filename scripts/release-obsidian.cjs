@@ -120,62 +120,58 @@ async function ensureRepo(token, description) {
 
 // The generated repository includes the plugin's source so it can be reviewed
 // and rebuilt, but it must be able to build without the rest of the monorepo.
-// These two files are therefore generated rather than copied: the core becomes
-// a vendored copy, and the build script stands alone.
+// The import shims are therefore generated rather than copied: they point at
+// the vendored copies instead of extension/.
 const MIRROR_CORE = `// The shared WaspLine core, vendored into this generated repository.
 // The monorepo imports the same file from extension/js.
 import "../vendor/waspline.js";
 `;
 
-const MIRROR_BUILD = `#!/usr/bin/env node
-// Standalone build for the generated WaspLine Reader repository.
-//
-// The monorepo produces the same bundle with scripts/build-obsidian.cjs; this
-// copy exists so the source in this repository can be rebuilt without the rest
-// of the monorepo.
-const path = require("node:path");
-const fs = require("node:fs");
-const esbuild = require("esbuild");
-
-const root = path.resolve(__dirname, "..");
-const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
-const outfile = path.join(root, "main.js");
-
-esbuild.buildSync({
-  entryPoints: [path.join(root, "src", "main.js")],
-  outfile,
-  bundle: true,
-  format: "cjs",
-  platform: "browser",
-  target: ["es2020"],
-  external: ["obsidian"],
-  legalComments: "none",
-  sourcemap: false,
-  banner: {
-    js:
-      "/* WaspLine Reader " + manifest.version +
-      " — Copyright (C) 2026 Plawan — GPL-3.0-only — built from the WaspLine monorepo. Do not edit directly. */"
-  }
-});
-
-const bytes = fs.statSync(outfile).size;
-console.log("Built main.js (" + (bytes / 1024).toFixed(1) + " KB)");
+const MIRROR_PDF_LIB = `// PDF.js, vendored into this generated repository.
+// The monorepo imports the same build from extension/vendor/pdfjs.
+export * from "../vendor/pdfjs/build/pdf.mjs";
 `;
 
-/** Add the source tree, vendored core and standalone build to a mirror tree. */
+/** Add the source tree, vendored dependencies and build script to a mirror. */
 function writeMirrorSources(dir, version) {
   fs.cpSync(path.join(pluginDir, "src"), path.join(dir, "src"), {
     recursive: true
   });
   fs.writeFileSync(path.join(dir, "src", "core.js"), MIRROR_CORE);
+  fs.writeFileSync(path.join(dir, "src", "pdf-lib.js"), MIRROR_PDF_LIB);
 
   fs.mkdirSync(path.join(dir, "vendor"), { recursive: true });
   fs.copyFileSync(extensionCore, path.join(dir, "vendor", "waspline.js"));
 
+  const pdfjs = path.join(root, "extension", "vendor", "pdfjs");
+  const pdfjsOut = path.join(dir, "vendor", "pdfjs");
+  fs.mkdirSync(path.join(pdfjsOut, "build"), { recursive: true });
+  for (const name of ["pdf.mjs", "pdf.worker.mjs"]) {
+    fs.copyFileSync(path.join(pdfjs, "build", name), path.join(pdfjsOut, "build", name));
+  }
+  fs.copyFileSync(path.join(pdfjs, "LICENSE"), path.join(pdfjsOut, "LICENSE"));
+
+  // The build script is real source, not generated: the same file runs here
+  // and in the monorepo.
   fs.mkdirSync(path.join(dir, "scripts"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "scripts", "build.cjs"), MIRROR_BUILD);
+  fs.copyFileSync(
+    path.join(pluginDir, "scripts", "build.cjs"),
+    path.join(dir, "scripts", "build.cjs")
+  );
 
   fs.copyFileSync(path.join(pluginDir, "CHANGELOG.md"), path.join(dir, "CHANGELOG.md"));
+
+  // A lockfile lets the directory's build verification resolve dependencies
+  // exactly; its root version has to match the generated package.
+  const lock = JSON.parse(
+    fs.readFileSync(path.join(pluginDir, "package-lock.json"), "utf8")
+  );
+  lock.version = version;
+  if (lock.packages && lock.packages[""]) lock.packages[""].version = version;
+  fs.writeFileSync(
+    path.join(dir, "package-lock.json"),
+    JSON.stringify(lock, null, 2) + "\n"
+  );
 
   const shots = path.join(pluginDir, "screenshots");
   if (fs.existsSync(shots)) {
@@ -188,7 +184,7 @@ function writeMirrorSources(dir, version) {
     version,
     private: true,
     description:
-      "WaspLine Reader for Obsidian: color-gradient reading for Markdown notes.",
+      "WaspLine Reader for Obsidian: color-gradient reading for Markdown notes and PDFs.",
     scripts: { build: "node scripts/build.cjs" },
     devDependencies: pkg.devDependencies
   };
@@ -342,7 +338,7 @@ async function main() {
   }
 
   const token = gitToken();
-  await ensureRepo(token, "WaspLine Reader — color-gradient reading for Markdown notes in Obsidian.");
+  await ensureRepo(token, "WaspLine Reader — color-gradient reading for Markdown notes and PDFs in Obsidian.");
 
   const files = fs.readdirSync(distDir).map((name) => [name, ""]);
   const pushed = syncMirror(files, token, version);

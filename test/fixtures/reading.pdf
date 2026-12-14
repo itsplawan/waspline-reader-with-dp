@@ -1,0 +1,115 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 7 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 1028 >>
+stream
+BT
+/F1 12 Tf
+0 0 0 rg
+72 720 Td
+(Reading long documents with colour) Tj
+0 -20 Td
+() Tj
+0 -20 Td
+(Most interfaces give every sentence the same weight. A page of text is one) Tj
+0 -20 Td
+(field of grey, and the eye has to find its own way through it. Colour can) Tj
+0 -20 Td
+(give the eye a rhythm instead: a line begins bright, fades into the body) Tj
+0 -20 Td
+(colour, and the next line leans the other way.) Tj
+0 -20 Td
+() Tj
+0 -20 Td
+(That small alternation does two useful things. It makes the start of a line) Tj
+0 -20 Td
+(easy to find without a ruler, and it breaks a wall of text into something) Tj
+0 -20 Td
+(that reads more like speech. The effect is strongest on dense reference) Tj
+0 -20 Td
+(material, where attention tends to slide off the page.) Tj
+0 -20 Td
+() Tj
+0 -20 Td
+(A gradient also survives reflow. On a phone the same paragraph occupies) Tj
+0 -20 Td
+(twice as many rows, but each row still begins with its own colour, so the) Tj
+0 -20 Td
+(rhythm scales with the screen instead of fighting it.) Tj
+0 -20 Td
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 7 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 1049 >>
+stream
+BT
+/F1 12 Tf
+0 0 0 rg
+72 720 Td
+(Keeping the colours still) Tj
+0 -20 Td
+() Tj
+0 -20 Td
+(A gradient is only helpful if it stays put. If the colours change while you) Tj
+0 -20 Td
+(scroll, the page feels alive in the wrong way, and the eye keeps re-reading) Tj
+0 -20 Td
+(the same lines to check what moved.) Tj
+0 -20 Td
+() Tj
+0 -20 Td
+(So the colour is anchored to the document, not the viewport. Each line keeps) Tj
+0 -20 Td
+(the colour it started with, whether it is at the top of the screen or the) Tj
+0 -20 Td
+(bottom, and the same document always looks the same.) Tj
+0 -20 Td
+() Tj
+0 -20 Td
+(The result is quiet. The text is still black on white, or white on black;) Tj
+0 -20 Td
+(the colour only marks where each line begins and which way it runs. After a) Tj
+0 -20 Td
+(few minutes it stops looking like an effect and starts looking like the way) Tj
+0 -20 Td
+(the page is supposed to be.) Tj
+0 -20 Td
+() Tj
+0 -20 Td
+(That is the whole idea: not decoration, but a reading aid that disappears) Tj
+0 -20 Td
+(once you stop noticing it.) Tj
+0 -20 Td
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000247 00000 n 
+0000001327 00000 n 
+0000001453 00000 n 
+0000002554 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+2624
+%%EOF

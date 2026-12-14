@@ -5,18 +5,19 @@ note starts in blue or red, fades into the text color across that line's own
 width, and the side alternates line by line — the same effect as the WaspLine
 browser extension.
 
-This release covers **Markdown notes** in Reading view and the editor. A PDF
-reader is the next phase and will reuse the same rendering core.
+This release covers **Markdown notes** in Reading view and the editor, plus a
+**PDF reader** that paints the same gradient into the page while keeping the
+original layout and fonts.
 
 | Reading view | Editor |
 | --- | --- |
 | ![Reading view with a blue-to-red gradient per line](screenshots/reading-dark.png) | ![Editor with the same per-line gradient](screenshots/editor-dark.png) |
 
+![PDF page with the original layout and a per-line gradient](screenshots/pdf-dark.png)
+
 ## Install
 
 ### Community plugins
-
-Once the plugin is listed:
 
 1. Obsidian → **Settings** → **Community plugins** → **Browse**.
 2. Search for **WaspLine Reader** and select **Install**.
@@ -38,6 +39,11 @@ Copy `manifest.json`, `main.js` and `styles.css` into
 Use the ribbon icon or the **Toggle WaspLine** command to turn the effect on and
 off. The **Re-apply WaspLine** command repaints the current view.
 
+To read a PDF, right-click it in the file list and choose **Open with WaspLine
+Reader**, or open it and run the command with the same name. The PDF opens in
+its own tab with the original page layout, and the gradient is painted into the
+glyphs of each page.
+
 | Setting | Default | Notes |
 |---|---|---|
 | Enable | on | Ribbon icon and command toggle it |
@@ -47,11 +53,42 @@ off. The **Re-apply WaspLine** command repaints the current view.
 | Gradient length | 50 | Same scale as the extension: 50 fades across the whole line |
 | Fade colour | theme text | Blank follows the theme, so dark mode works |
 | Auto contrast | on | Lightens the palette on dark pages, like the extension |
-| Include headings | off | Off keeps headings plain and easy to scan |
+| Include headings | off | In Markdown, off keeps headings plain and easy to scan; PDF pages are always coloured |
+
+PDFs use **Enable**, the colours, **Gradient length** and **Auto contrast**. The
+rendering mode, scope and headings settings apply to Markdown only.
+
+## PDFs
+
+Obsidian's own PDF viewer is opaque to plugins, so WaspLine Reader opens PDFs in
+its own view instead:
+
+- PDF.js runs inside the plugin. The worker is bundled into `main.js` and starts
+  from a local Blob, so there are no extra files to download and no network
+  access.
+- Each page is drawn by PDF.js exactly as it was authored: the original layout,
+  fonts, images and colours. A transparent text layer on top keeps selection
+  working. This matters for scripts such as Devanagari, where extracting text
+  and reflowing it loses the shaping.
+- WaspLine colours are baked into the page canvas by colouring each glyph as
+  PDF.js draws it, so the text keeps its exact shapes. A line on a dark banner
+  gets a light palette; on a white sheet the fade ends in black, which is what
+  the extension does.
+- The rhythm restarts on every page, as in the extension. The toolbar has
+  **Fit width** and zoom controls, and pages are rendered lazily as they
+  approach the viewport.
+- Scanned pages have no text layer, so they are shown as images with a badge
+  instead of a blank page.
+- In a dark theme the page is inverted with the same filter the extension uses,
+  so a white sheet becomes dark and the colours stay readable.
+
+Limitations in this release: no annotations, form filling, links or PDF outline;
+CJK text may need PDF.js character maps that are not bundled; and very large
+page bitmaps are downscaled to stay within a memory cap.
 
 ## How the gradient is drawn
 
-Reading view is painted line by line, matching the extension's PDF text view:
+Reading view and the PDF view are painted line by line, matching the extension:
 
 - one colour per visual line, `linear-gradient(dir, colour, text)` across that
   line's own width;
@@ -84,7 +121,9 @@ normal text colour rather than turning transparent.
 ## Privacy
 
 The plugin runs entirely inside Obsidian. It does not collect telemetry, make
-network requests, or read files outside your vault.
+network requests, or read files outside your vault. PDFs are read with
+Obsidian's own vault API, only the file you explicitly open, and are processed
+locally by the bundled PDF.js. The plugin writes no logs.
 
 ## Build from source
 
@@ -100,7 +139,9 @@ npm run build
 ```
 
 That writes `main.js`. Obsidian needs `manifest.json`, `main.js` and
-`styles.css` side by side in the plugin folder.
+`styles.css` side by side in the plugin folder. PDF.js is compiled into the
+bundle, so `main.js` is around 3.5 MB; the worker itself is only started when a
+PDF is opened.
 
 ## License
 
@@ -115,8 +156,8 @@ and license notices, and must make their complete corresponding source
 available.
 
 The WaspLine core is derived from [corollari/waspline-reader](https://github.com/corollari/waspline-reader)
-(The Unlicense); PDF.js (Apache-2.0) will be credited when the PDF view ships.
-See [`NOTICE.md`](NOTICE.md).
+(The Unlicense). PDF.js is bundled for the PDF view (Apache-2.0), with its
+license included under `vendor/pdfjs/`. See [`NOTICE.md`](NOTICE.md).
 
 ## Source repository
 
