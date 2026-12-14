@@ -100,8 +100,7 @@ async function main() {
     banner: {
       js:
         `/* WaspLine Reader ${manifest.version} — Copyright (C) 2026 Plawan ` +
-        `— GPL-3.0-only — built from the WaspLine monorepo. ` +
-        `Do not edit directly. */`
+        `— GPL-3.0-only — generated from source; do not edit. */`
     },
     plugins
   });

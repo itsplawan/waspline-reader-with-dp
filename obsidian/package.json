@@ -9,6 +9,6 @@
     "package": "node ../scripts/package-obsidian.cjs"
   },
   "devDependencies": {
-    "esbuild": "^0.25.0"
+    "esbuild": "0.25.12"
   }
 }

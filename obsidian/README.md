@@ -130,15 +130,17 @@ locally by the bundled PDF.js. The plugin writes no logs.
 The source lives in the
 [`waspline-reader-with-dp`](https://github.com/itsplawan/waspline-reader-with-dp)
 monorepo under `obsidian/`. This repository is generated from it and includes
-the plugin source and a standalone build so the code can be reviewed and
-rebuilt:
+the plugin source, a pinned lockfile and a standalone build so the code can be
+reviewed and rebuilt:
 
 ```bash
-npm install
+npm ci
 npm run build
 ```
 
-That writes `main.js`. Obsidian needs `manifest.json`, `main.js` and
+That writes `main.js`, the same file attached to the release: the release
+workflow builds the three assets from this source and lockfile, attests their
+provenance with GitHub artifact attestations, and uploads them. Obsidian needs `manifest.json`, `main.js` and
 `styles.css` side by side in the plugin folder. PDF.js is compiled into the
 bundle, so `main.js` is around 3.5 MB; the worker itself is only started when a
 PDF is opened.

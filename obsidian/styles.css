@@ -238,8 +238,11 @@ body.theme-dark .wl-pdf-page canvas {
     scale(var(--min-font-size-inv));
 }
 
+/* The wrapper spans carry no box of their own: keep them static so the
+   absolutely positioned text spans measure from the text layer itself. */
 .wl-pdf .textLayer .markedContent {
-  display: contents;
+  display: inline;
+  position: static;
 }
 
 .wl-pdf .textLayer .endOfContent {

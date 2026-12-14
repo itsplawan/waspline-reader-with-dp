@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Publish the Obsidian plugin to the BRAT / community-plugin mirror repo.
 //
-//   node scripts/release-obsidian.cjs             # build, sync mirror, cut release
+//   node scripts/release-obsidian.cjs             # push the mirror, tag, wait for CI
 //   node scripts/release-obsidian.cjs --dry-run   # build and package only
-//   node scripts/release-obsidian.cjs --stage     # build and stage the mirror layout locally
+//   node scripts/release-obsidian.cjs --stage     # build the mirror layout locally
 //
-// Obsidian and BRAT read manifest.json, main.js and styles.css from the mirror's
-// release assets, so the mirror is generated from this repo on every publish and
-// is never edited by hand. The build inlines extension/js/waspline.js, which is
-// what keeps the plugin's core identical to the browser extension.
+// The mirror repository is the release source of truth: its GitHub Actions
+// workflow builds main.js from the committed sources and lockfile, attaches
+// build provenance attestations, and uploads the three files Obsidian reads.
+// This script stages that repository, pushes it and the version tag, then waits
+// for the workflow. Nothing is built or uploaded from the local machine, so a
+// release always matches what anyone can rebuild from the repository.
 //
 // The GitHub token is taken from GITHUB_TOKEN, or else from the credential
 // helper git already uses for github.com.
@@ -23,12 +25,14 @@ const distDir = path.join(root, "dist", "obsidian");
 const mirrorDir = path.join(root, "dist", "mirror");
 const stageDir = path.join(root, "dist", "mirror-stage");
 const extensionCore = path.join(root, "extension", "js", "waspline.js");
+const { notesFor } = require(path.join(pluginDir, "scripts", "release-notes.cjs"));
 
 const OWNER = process.env.WASPLINE_OWNER || "itsplawan";
 const REPO = process.env.WASPLINE_MIRROR_REPO || "waspline-obsidian";
 const API = "https://api.github.com";
 const DRY_RUN = process.argv.includes("--dry-run");
 const STAGE_ONLY = process.argv.includes("--stage");
+const WAIT_MS = 15 * 60 * 1000;
 
 const ASSETS = [
   ["manifest.json", "application/json"],
@@ -87,16 +91,10 @@ async function api(token, method, route, body) {
 
 /** The changelog section for this version, without the heading line. */
 function releaseNotes(version) {
-  const changelog = fs.readFileSync(path.join(pluginDir, "CHANGELOG.md"), "utf8");
-  const lines = changelog.split(/\r?\n/);
-  const start = lines.findIndex((l) => new RegExp(`^##\\s+${version.replace(/\./g, "\\.")}\\s*$`).test(l));
-  if (start < 0) return `WaspLine Reader ${version}`;
-  const body = [];
-  for (let i = start + 1; i < lines.length; i++) {
-    if (/^##\s/.test(lines[i])) break;
-    body.push(lines[i]);
-  }
-  return body.join("\n").trim() || `WaspLine Reader ${version}`;
+  return notesFor(
+    fs.readFileSync(path.join(pluginDir, "CHANGELOG.md"), "utf8"),
+    version
+  );
 }
 
 async function ensureRepo(token, description) {
@@ -132,7 +130,7 @@ const MIRROR_PDF_LIB = `// PDF.js, vendored into this generated repository.
 export * from "../vendor/pdfjs/build/pdf.mjs";
 `;
 
-/** Add the source tree, vendored dependencies and build script to a mirror. */
+/** Add the source tree, vendored dependencies and build files to a mirror. */
 function writeMirrorSources(dir, version) {
   fs.cpSync(path.join(pluginDir, "src"), path.join(dir, "src"), {
     recursive: true
@@ -151,12 +149,22 @@ function writeMirrorSources(dir, version) {
   }
   fs.copyFileSync(path.join(pdfjs, "LICENSE"), path.join(pdfjsOut, "LICENSE"));
 
-  // The build script is real source, not generated: the same file runs here
-  // and in the monorepo.
+  // The build and release scripts are real source, not generated: the same
+  // files run here, in the mirror, and in the mirror's workflow.
   fs.mkdirSync(path.join(dir, "scripts"), { recursive: true });
+  for (const name of ["build.cjs", "release-notes.cjs"]) {
+    fs.copyFileSync(
+      path.join(pluginDir, "scripts", name),
+      path.join(dir, "scripts", name)
+    );
+  }
+
+  // The mirror publishes itself: its workflow builds the assets and attaches
+  // the provenance attestations, so a tag push is all a release needs.
+  fs.mkdirSync(path.join(dir, ".github", "workflows"), { recursive: true });
   fs.copyFileSync(
-    path.join(pluginDir, "scripts", "build.cjs"),
-    path.join(dir, "scripts", "build.cjs")
+    path.join(pluginDir, ".github", "workflows", "release.yml"),
+    path.join(dir, ".github", "workflows", "release.yml")
   );
 
   fs.copyFileSync(path.join(pluginDir, "CHANGELOG.md"), path.join(dir, "CHANGELOG.md"));
@@ -206,6 +214,24 @@ function stageMirror(version) {
   console.log(`Staged mirror -> ${path.relative(root, stageDir)}`);
 }
 
+/**
+ * Build in the staged mirror layout, exactly as the release workflow does, and
+ * use that artifact for the local package too. The import paths are the ones
+ * the mirror sees (`src/`, `vendor/`), not the monorepo's.
+ */
+function buildFromStage(version) {
+  stageMirror(version);
+  execFileSync(process.execPath, [path.join(stageDir, "scripts", "build.cjs")], {
+    cwd: stageDir,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      NODE_PATH: path.join(pluginDir, "node_modules")
+    }
+  });
+  fs.copyFileSync(path.join(stageDir, "main.js"), path.join(distDir, "main.js"));
+}
+
 function syncMirror(files, token, version) {
   fs.rmSync(mirrorDir, { recursive: true, force: true });
   const cleanUrl = `https://github.com/${OWNER}/${REPO}.git`;
@@ -231,6 +257,9 @@ function syncMirror(files, token, version) {
   }
 
   for (const [name] of files) {
+    // main.js is a build artifact: the workflow produces it from source, so it
+    // is deliberately not committed here.
+    if (name === "main.js") continue;
     fs.copyFileSync(path.join(distDir, name), path.join(mirrorDir, name));
   }
   writeMirrorSources(mirrorDir, version);
@@ -242,7 +271,11 @@ function syncMirror(files, token, version) {
   const status = execFileSync("git", ["status", "--porcelain"], { cwd: mirrorDir, encoding: "utf8" });
   if (!status.trim()) {
     console.log("Mirror already up to date");
-    return false;
+    const sha = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: mirrorDir,
+      encoding: "utf8"
+    }).trim();
+    return { pushed: false, sha };
   }
 
   execFileSync("git", ["add", "-A"], { cwd: mirrorDir });
@@ -257,65 +290,81 @@ function syncMirror(files, token, version) {
     stdio: "inherit",
     env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" }
   });
-  return true;
+  const sha = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: mirrorDir,
+    encoding: "utf8"
+  }).trim();
+  return { pushed: true, sha };
 }
 
-async function uploadAssets(token, releaseId, version) {
-  const assets = await api(token, "GET", `/repos/${OWNER}/${REPO}/releases/${releaseId}/assets`);
-  for (const asset of assets) {
-    await api(token, "DELETE", `/repos/${OWNER}/${REPO}/releases/assets/${asset.id}`);
-  }
+/** Push (or move) the version tag; its push triggers the mirror workflow. */
+function pushTag(sha, token, version) {
+  const authUrl = `https://x-access-token:${token}@github.com/${OWNER}/${REPO}.git`;
+  execFileSync("git", ["push", "--force", authUrl, `${sha}:refs/tags/${version}`], {
+    cwd: mirrorDir,
+    stdio: "inherit",
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" }
+  });
+}
 
-  for (const [name, type] of ASSETS) {
-    const body = fs.readFileSync(path.join(distDir, name));
-    const url =
-      `https://uploads.github.com/repos/${OWNER}/${REPO}/releases/${releaseId}/assets` +
-      `?name=${encodeURIComponent(name)}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `token ${token}`,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "Content-Type": type,
-        "User-Agent": "waspline-release"
-      },
-      body
-    });
-    if (!res.ok) {
-      throw new Error(`Upload ${name} -> ${res.status} ${await res.text()}`);
+/** Wait for the tag-triggered workflow run to finish successfully. */
+async function waitForRun(token, sha, version) {
+  const started = Date.now();
+  let run = null;
+  while (Date.now() - started < WAIT_MS) {
+    if (!run) {
+      const data = await api(
+        token,
+        "GET",
+        `/repos/${OWNER}/${REPO}/actions/runs?per_page=30`
+      );
+      run = data.workflow_runs.find(
+        (item) =>
+          item.head_sha === sha &&
+          (item.head_branch === version || item.event === "push")
+      );
     }
-    console.log(`  uploaded ${name}`);
+    if (run && run.status === "completed") {
+      if (run.conclusion !== "success") {
+        throw new Error(`Release workflow ${run.conclusion}: ${run.html_url}`);
+      }
+      return run;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 8000));
   }
-  void version;
+  throw new Error(
+    "Timed out waiting for the release workflow" +
+      (run ? `: ${run.html_url}` : " (no run appeared; are Actions enabled?)")
+  );
 }
 
-async function cutRelease(token, version, body) {
-  const tag = version;
-  let release = null;
-  try {
-    release = await api(token, "GET", `/repos/${OWNER}/${REPO}/releases/tags/${tag}`);
-    await api(token, "PATCH", `/repos/${OWNER}/${REPO}/releases/${release.id}`, {
-      name: version,
-      body,
-      draft: false,
-      prerelease: false
-    });
-    console.log(`Updated release ${tag}`);
-  } catch (error) {
-    if (!/-> 404 /.test(error.message)) throw error;
-    release = await api(token, "POST", `/repos/${OWNER}/${REPO}/releases`, {
-      tag_name: tag,
-      target_commitish: "main",
-      name: version,
-      body,
-      draft: false,
-      prerelease: false
-    });
-    console.log(`Created release ${tag}`);
+/** The workflow is the only publisher, so its assets must all be present. */
+async function verifyRelease(token, version) {
+  const release = await api(token, "GET", `/repos/${OWNER}/${REPO}/releases/tags/${version}`);
+  const names = new Set(release.assets.map((asset) => asset.name));
+  for (const [name] of ASSETS) {
+    if (!names.has(name)) throw new Error(`Release ${version} is missing ${name}`);
   }
-  await uploadAssets(token, release.id, version);
   return release;
+}
+
+/** Count the build-provenance attestations attached to the release assets. */
+async function countAttestations(token, release) {
+  let count = 0;
+  for (const asset of release.assets) {
+    if (!asset.digest) continue;
+    try {
+      const result = await api(
+        token,
+        "GET",
+        `/repos/${OWNER}/${REPO}/attestations/${asset.digest}`
+      );
+      count += (result.attestations || []).length;
+    } catch {
+      // Older GitHub Enterprise / API versions may not expose this endpoint.
+    }
+  }
+  return count;
 }
 
 async function main() {
@@ -325,6 +374,13 @@ async function main() {
 
   const manifest = JSON.parse(fs.readFileSync(path.join(pluginDir, "manifest.json"), "utf8"));
   const version = manifest.version;
+
+  if (STAGE_ONLY) {
+    buildFromStage(version);
+    return;
+  }
+
+  buildFromStage(version);
   const count = fs.readdirSync(distDir).length;
 
   if (DRY_RUN) {
@@ -332,24 +388,29 @@ async function main() {
     return;
   }
 
-  if (STAGE_ONLY) {
-    stageMirror(version);
-    return;
-  }
-
   const token = gitToken();
   await ensureRepo(token, "WaspLine Reader — color-gradient reading for Markdown notes and PDFs in Obsidian.");
 
   const files = fs.readdirSync(distDir).map((name) => [name, ""]);
-  const pushed = syncMirror(files, token, version);
+  const { pushed, sha } = syncMirror(files, token, version);
 
-  const release = await cutRelease(token, version, releaseNotes(version));
+  pushTag(sha, token, version);
+  console.log(`Pushed ${version}; waiting for the mirror workflow to publish...`);
+
+  const run = await waitForRun(token, sha, version);
+  const release = await verifyRelease(token, version);
+  const attested = await countAttestations(token, release);
 
   console.log(
     `\n${pushed ? "Pushed" : "Reused"} mirror ${OWNER}/${REPO} @ ${version}` +
+      `\nWorkflow: ${run.html_url}` +
+      `\nAttestations: ${attested}` +
       `\nInstall on a phone: BRAT -> Add beta plugin -> ${OWNER}/${REPO}` +
       `\nRelease: ${release.html_url}`
   );
+  if (!attested) {
+    console.log("Note: no attestations were visible through the API yet.");
+  }
 }
 
 main().catch((error) => {

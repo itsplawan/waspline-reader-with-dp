@@ -16,6 +16,11 @@
 - PDF.js is bundled into `main.js` and runs its worker from a local Blob. No
   extra files, no network requests, nothing leaves the vault.
 - The plugin now logs nothing: console output is stripped from the build.
+- Release assets are built and uploaded by the generated repository's GitHub
+  Actions workflow from the committed lockfile, and carry build provenance
+  attestations.
+- The PDF text layer no longer relies on a CSS feature that Obsidian's directory
+  linter flags as only partially supported.
 
 ## 0.1.2
 
