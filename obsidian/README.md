@@ -9,9 +9,9 @@ This release covers **Markdown notes** in Reading view and the editor, plus a
 **PDF reader** that paints the same gradient into the page while keeping the
 original layout and fonts.
 
-| Reading view | Editor |
-| --- | --- |
-| ![Reading view with a blue-to-red gradient per line](screenshots/reading-dark.png) | ![Editor with the same per-line gradient](screenshots/editor-dark.png) |
+| Reading view (dark) | Reading view (light) | Editor (dark) |
+| --- | --- | --- |
+| ![Reading view with a blue-to-red gradient per line](screenshots/reading-dark.png) | ![Reading view in a light theme with the same per-line gradient](screenshots/reading-light.png) | ![Editor with the same per-line gradient](screenshots/editor-dark.png) |
 
 ![PDF page with the original layout and a per-line gradient](screenshots/pdf-dark.png)
 
