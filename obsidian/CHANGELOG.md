@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- The Markdown Reading view now has a slim top bar with the **WaspLine** and
+  **Invert** toggles, like the PDF view.
+- New **Markdown surface style** setting and the top bar's Invert button force
+  Reading view and the editor onto a light or dark surface while Obsidian
+  stays on its own theme — so a note can be read on white paper in a dark
+  app, or on dark paper in a light app.
+- The screenshot set is now dark/light pairs for Reading view, the editor and
+  the PDF view.
+
 ## 0.3.0
 
 - The PDF view now has the extension's top bar: previous / next and a jump-to

@@ -14,7 +14,10 @@ export const DEFAULT_SETTINGS = {
   includeHeadings: false,
   // PDF page inversion, independent of the Obsidian theme:
   // null follows the theme, true always inverts, false shows pages as authored.
-  invertPdf: null
+  invertPdf: null,
+  // Markdown surface style, independent of the Obsidian theme:
+  // null follows the theme, true forces a dark surface, false forces light.
+  invertMarkdown: null
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -35,6 +38,9 @@ export function mergeSettings(raw) {
   if (typeof data.includeHeadings === "boolean") out.includeHeadings = data.includeHeadings;
   if (data.invertPdf === null || typeof data.invertPdf === "boolean") {
     out.invertPdf = data.invertPdf;
+  }
+  if (data.invertMarkdown === null || typeof data.invertMarkdown === "boolean") {
+    out.invertMarkdown = data.invertMarkdown;
   }
 
   if (Array.isArray(data.colors) && data.colors.length === 2) {
@@ -185,6 +191,27 @@ export class WaspLineSettingTab extends PluginSettingTab {
         return d.onChange(async (v) => {
           this.plugin.settings.invertPdf =
             v === "auto" ? null : v === "invert";
+          await this.plugin.saveSettings();
+        });
+      });
+
+    const markdownValues = [
+      ["auto", "Auto (follow theme)"],
+      ["dark", "Always dark"],
+      ["light", "Always light"]
+    ];
+    new Setting(containerEl)
+      .setName("Markdown surface style")
+      .setDesc(
+        "Force the Reading view and editor to a light or dark surface while Obsidian stays on its own theme. The top bar's Invert button on Reading view switches between the two."
+      )
+      .addDropdown((d) => {
+        for (const [value, label] of markdownValues) d.addOption(value, label);
+        const current = this.plugin.settings.invertMarkdown;
+        d.setValue(current === null ? "auto" : current ? "dark" : "light");
+        return d.onChange(async (v) => {
+          this.plugin.settings.invertMarkdown =
+            v === "auto" ? null : v === "dark";
           await this.plugin.saveSettings();
         });
       });

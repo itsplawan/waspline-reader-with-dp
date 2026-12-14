@@ -37,6 +37,158 @@ body.waspline-line .markdown-preview-view .callout :is(p, li) {
 }
 
 /* ---------------------------------------------------------------------------
+   Markdown surface & reading top bar
+   The plugin can force a light or dark surface for Reading view and the
+   editor independent of the Obsidian theme, and Reading view carries a slim
+   top bar with the WaspLine and Invert toggles.
+   --------------------------------------------------------------------------- */
+
+.wl-md-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 12px;
+}
+
+.wl-md-btn {
+  height: 24px;
+  min-width: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.wl-md-btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+.wl-md-btn[aria-pressed="true"] {
+  border-color: var(--interactive-accent);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+/* Forced surfaces: white paper or dark paper, independent of the app theme. */
+.markdown-preview-view.wl-surface-light,
+.markdown-source-view.mod-cm6.wl-surface-light {
+  background: #ffffff;
+  color: #1e1e1e;
+  color-scheme: light;
+}
+
+.markdown-preview-view.wl-surface-light :is(h1, h2, h3, h4, h5, h6, p, li, blockquote, .markdown-preview-sizer) {
+  color: #1e1e1e;
+}
+
+.markdown-preview-view.wl-surface-light a {
+  color: #0969da;
+}
+
+.markdown-preview-view.wl-surface-light :is(code, .cm-inline-code) {
+  color: #1f2328;
+  background: #f3f4f6;
+}
+
+.markdown-preview-view.wl-surface-light blockquote {
+  color: #57606a;
+  border-left-color: #d0d7de;
+}
+
+.markdown-preview-view.wl-surface-light mark {
+  background: #fff8c5;
+  color: #1e1e1e;
+}
+
+.markdown-source-view.mod-cm6.wl-surface-light .cm-editor,
+.markdown-source-view.mod-cm6.wl-surface-light .cm-scroller,
+.markdown-source-view.mod-cm6.wl-surface-light .cm-content,
+.markdown-source-view.mod-cm6.wl-surface-light .cm-gutters {
+  background: #ffffff;
+  color: #1e1e1e;
+}
+
+.markdown-source-view.mod-cm6.wl-surface-light .cm-line,
+.markdown-source-view.mod-cm6.wl-surface-light .cm-line.HyperMD-header {
+  color: #1e1e1e;
+}
+
+.markdown-source-view.mod-cm6.wl-surface-light .cm-hmd-internal-link,
+.markdown-source-view.mod-cm6.wl-surface-light .cm-link {
+  color: #0969da;
+}
+
+.markdown-source-view.mod-cm6.wl-surface-light .cm-inline-code {
+  color: #1f2328;
+  background: #f3f4f6;
+}
+
+.markdown-preview-view.wl-surface-dark,
+.markdown-source-view.mod-cm6.wl-surface-dark {
+  background: #1e1e1e;
+  color: #e8eaed;
+  color-scheme: dark;
+}
+
+.markdown-preview-view.wl-surface-dark :is(h1, h2, h3, h4, h5, h6, p, li, blockquote, .markdown-preview-sizer) {
+  color: #e8eaed;
+}
+
+.markdown-preview-view.wl-surface-dark a {
+  color: #8ab4f8;
+}
+
+.markdown-preview-view.wl-surface-dark :is(code, .cm-inline-code) {
+  color: #f0f0f3;
+  background: #2b2e31;
+}
+
+.markdown-preview-view.wl-surface-dark blockquote {
+  color: #c0c4cc;
+  border-left-color: #4b4f55;
+}
+
+.markdown-preview-view.wl-surface-dark mark {
+  background: #6a5f00;
+  color: #e8eaed;
+}
+
+.markdown-source-view.mod-cm6.wl-surface-dark .cm-editor,
+.markdown-source-view.mod-cm6.wl-surface-dark .cm-scroller,
+.markdown-source-view.mod-cm6.wl-surface-dark .cm-content,
+.markdown-source-view.mod-cm6.wl-surface-dark .cm-gutters {
+  background: #1e1e1e;
+  color: #e8eaed;
+}
+
+.markdown-source-view.mod-cm6.wl-surface-dark .cm-line,
+.markdown-source-view.mod-cm6.wl-surface-dark .cm-line.HyperMD-header {
+  color: #e8eaed;
+}
+
+.markdown-source-view.mod-cm6.wl-surface-dark .cm-hmd-internal-link,
+.markdown-source-view.mod-cm6.wl-surface-dark .cm-link {
+  color: #8ab4f8;
+}
+
+.markdown-source-view.mod-cm6.wl-surface-dark .cm-inline-code {
+  color: #f0f0f3;
+  background: #2b2e31;
+}
+
+/* ---------------------------------------------------------------------------
    PDF view
    Pages are painted by PDF.js exactly as authored, so the stylesheet is the
    PDF.js page/text-layer contract plus a canvas inversion for dark themes.

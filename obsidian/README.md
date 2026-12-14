@@ -9,9 +9,13 @@ This release covers **Markdown notes** in Reading view and the editor, plus a
 **PDF reader** that paints the same gradient into the page while keeping the
 original layout and fonts.
 
-| Reading view | Editor |
+| Reading view (dark) | Reading view (light) |
 | --- | --- |
-| ![Reading view with a blue-to-red gradient per line](screenshots/reading-dark.png) | ![Editor with the same per-line gradient](screenshots/editor-dark.png) |
+| ![Reading view with a blue-to-red gradient per line](screenshots/reading-dark.png) | ![Reading view forced onto a light surface](screenshots/reading-light.png) |
+
+| Editor (dark) | Editor (light) |
+| --- | --- |
+| ![Editor with the same per-line gradient](screenshots/editor-dark.png) | ![Editor forced onto a light surface](screenshots/editor-light.png) |
 
 | PDF page (dark paper) | PDF page (white paper) |
 | --- | --- |
@@ -52,6 +56,12 @@ jump-to-page input with the total, the zoom group with **Fit width**, and the
 too: two fingers on a touch screen, trackpad pinch, or Ctrl+wheel — the zoom
 keeps the same words under your fingers or cursor.
 
+Reading view carries a slim top bar with the same **WaspLine** and **Invert**
+toggles. Invert forces the note onto a light or dark surface while Obsidian
+stays on its own theme — so a note can be read on white paper inside a dark
+app, or on dark paper inside a light app. The *Markdown surface style* setting
+does the same for Reading view and the editor.
+
 | Setting | Default | Notes |
 |---|---|---|
 | Enable | on | Ribbon icon and command toggle it |
@@ -62,6 +72,7 @@ keeps the same words under your fingers or cursor.
 | Fade colour | theme text | Blank follows the theme, so dark mode works |
 | Auto contrast | on | Lightens the palette on dark pages, like the extension |
 | Include headings | off | In Markdown, off keeps headings plain and easy to scan; PDF pages are always coloured |
+| Markdown surface style | Auto | Auto follows the theme; Always dark / Always light override it without touching Obsidian's theme |
 | PDF page style | Auto | Auto inverts in a dark theme; Always inverted / Always as authored override it without touching Obsidian's theme |
 
 PDFs use **Enable**, the colours, **Gradient length** and **Auto contrast**. The

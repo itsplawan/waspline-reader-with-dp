@@ -75,6 +75,11 @@ export function apply(plugin) {
   const inReading = s.scope !== "editing";
   const inEditing = s.scope !== "reading";
 
+  // The plugin-controlled Markdown surface (dark/light) is applied before the
+  // theme is measured, so the palette follows the surface, not the app.
+  applyMarkdownSurface(plugin);
+  ensureMarkdownToolbar(plugin);
+
   const lineMode = s.enabled && s.mode === "line";
   const fade = fadePercent(s.gradientSize);
   const theme = readTheme(plugin);
@@ -634,6 +639,17 @@ export function teardown(plugin) {
   clearPainted(plugin);
   unpaintEditor(plugin);
 
+  for (const selector of [
+    ".markdown-preview-view",
+    ".markdown-source-view.mod-cm6"
+  ]) {
+    for (const el of document.querySelectorAll(selector)) {
+      el.classList.remove("wl-surface-light", "wl-surface-dark");
+      const bar = el.querySelector(":scope > .wl-md-toolbar");
+      if (bar) bar.remove();
+    }
+  }
+
   const body = document.body;
   body.classList.remove("waspline-line", "waspline-live", "waspline-headings");
   for (const prop of ["--wl-color-1", "--wl-color-2", "--wl-size", "--wl-fade", "--wl-text"]) {
@@ -703,9 +719,84 @@ export function resolvePalette(s, theme) {
   return { c1: rgbToHex(c1), c2: rgbToHex(c2), base: rgbToHex(base), isDark };
 }
 
+/** Whether the Obsidian app is on its dark theme. */
+function isDarkTheme() {
+  return document.body.classList.contains("theme-dark");
+}
+
+/**
+ * Effective dark state of the Markdown surface. `invertMarkdown` is tri-state:
+ * null follows the theme, true forces dark, false forces light.
+ */
+function markdownSurfaceDark(plugin) {
+  const value = plugin.settings.invertMarkdown;
+  return value === null ? isDarkTheme() : value;
+}
+
+/** Apply the plugin-controlled surface to every Reading and editor surface. */
+function applyMarkdownSurface(plugin) {
+  const dark = markdownSurfaceDark(plugin);
+  const light = !dark;
+  for (const selector of [
+    ".markdown-preview-view",
+    ".markdown-source-view.mod-cm6"
+  ]) {
+    for (const el of document.querySelectorAll(selector)) {
+      if (!el.isConnected) continue;
+      el.classList.toggle("wl-surface-light", light);
+      el.classList.toggle("wl-surface-dark", dark);
+    }
+  }
+}
+
+/**
+ * A slim top bar on the Reading view with the same toggles as the PDF view.
+ * Reading view virtualises the sizer's children, never the preview container
+ * itself, so the bar is inserted as the container's first child and survives
+ * scrolling. It is re-checked on every apply pass.
+ */
+function ensureMarkdownToolbar(plugin) {
+  const s = plugin.settings;
+  const dark = markdownSurfaceDark(plugin);
+  for (const el of document.querySelectorAll(".markdown-preview-view")) {
+    if (!el.isConnected) continue;
+    let bar = el.querySelector(":scope > .wl-md-toolbar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.className = "wl-md-toolbar";
+      bar.setAttribute("role", "toolbar");
+      bar.setAttribute("aria-label", "WaspLine reading controls");
+
+      const wasp = document.createElement("button");
+      wasp.type = "button";
+      wasp.className = "wl-md-btn";
+      wasp.textContent = "WaspLine";
+      const invert = document.createElement("button");
+      invert.type = "button";
+      invert.className = "wl-md-btn";
+      invert.textContent = "Invert";
+      wasp.addEventListener("click", () => {
+        s.enabled = !s.enabled;
+        void plugin.saveSettings();
+      });
+      invert.addEventListener("click", () => {
+        s.invertMarkdown =
+          s.invertMarkdown === null ? !isDarkTheme() : !s.invertMarkdown;
+        void plugin.saveSettings();
+      });
+
+      bar.appendChild(wasp);
+      bar.appendChild(invert);
+      el.insertBefore(bar, el.firstChild);
+    }
+    const [waspBtn, invertBtn] = bar.children;
+    waspBtn.setAttribute("aria-pressed", String(s.enabled));
+    invertBtn.setAttribute("aria-pressed", String(dark));
+  }
+}
+
 /** The view whose surface the colours should contrast against. */
-function readTheme(plugin) {
-  const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
+function readTheme(plugin) {  const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
   let el = null;
   if (view) {
     el = view.getMode() === "preview" ? view.previewMode.containerEl : view.contentEl;
