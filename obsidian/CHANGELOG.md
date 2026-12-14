@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0
+
+- The PDF view now has the extension's top bar: previous / next and a jump-to
+  page input with the page count, plus the zoom group and **Fit width**.
+- The top bar adds the two reading toggles from the extension: **WaspLine**
+  (the gradient on/off) and **Invert** (dark pages independent of the Obsidian
+  theme).
+- Pinch to zoom, ported from the extension: two-finger pinch on touch screens,
+  trackpad pinch and Ctrl+wheel. A zoom keeps the same words under your fingers
+  or cursor.
+- New **PDF page style** setting: Auto (inverts in a dark theme), Always
+  inverted, or Always as authored — so the page rendering no longer depends on
+  Obsidian's display settings.
+- Added `CONTRIBUTING.md` and a README section explaining the automated scan
+  disclosures (PDF.js's unused network, base64 and WASM code paths).
+
 ## 0.2.1
 
 - Patch release for the Community directory review.

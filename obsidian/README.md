@@ -44,6 +44,12 @@ Reader**, or open it and run the command with the same name. The PDF opens in
 its own tab with the original page layout, and the gradient is painted into the
 glyphs of each page.
 
+The PDF view has the same top bar as the extension: previous / next and a
+jump-to-page input with the total, the zoom group with **Fit width**, and the
+**WaspLine** and **Invert** toggles. Pinch to zoom works like the extension
+too: two fingers on a touch screen, trackpad pinch, or Ctrl+wheel — the zoom
+keeps the same words under your fingers or cursor.
+
 | Setting | Default | Notes |
 |---|---|---|
 | Enable | on | Ribbon icon and command toggle it |
@@ -54,6 +60,7 @@ glyphs of each page.
 | Fade colour | theme text | Blank follows the theme, so dark mode works |
 | Auto contrast | on | Lightens the palette on dark pages, like the extension |
 | Include headings | off | In Markdown, off keeps headings plain and easy to scan; PDF pages are always coloured |
+| PDF page style | Auto | Auto inverts in a dark theme; Always inverted / Always as authored override it without touching Obsidian's theme |
 
 PDFs use **Enable**, the colours, **Gradient length** and **Auto contrast**. The
 rendering mode, scope and headings settings apply to Markdown only.
@@ -74,13 +81,15 @@ its own view instead:
   PDF.js draws it, so the text keeps its exact shapes. A line on a dark banner
   gets a light palette; on a white sheet the fade ends in black, which is what
   the extension does.
-- The rhythm restarts on every page, as in the extension. The toolbar has
-  **Fit width** and zoom controls, and pages are rendered lazily as they
-  approach the viewport.
+- The rhythm restarts on every page, as in the extension. The top bar has
+  previous / next, a jump-to-page input, **Fit width** and zoom controls, and
+  pages are rendered lazily as they approach the viewport.
 - Scanned pages have no text layer, so they are shown as images with a badge
   instead of a blank page.
 - In a dark theme the page is inverted with the same filter the extension uses,
-  so a white sheet becomes dark and the colours stay readable.
+  so a white sheet becomes dark and the colours stay readable. The **Invert**
+  toggle and the *PDF page style* setting control this independent of
+  Obsidian's own display settings.
 
 Limitations in this release: no annotations, form filling, links or PDF outline;
 CJK text may need PDF.js character maps that are not bundled; and very large
@@ -117,6 +126,27 @@ layer each.
 The clip is applied only to elements that were actually painted (they carry a
 `data-wl-painted` attribute), so anything the plugin leaves alone keeps its
 normal text colour rather than turning transparent.
+
+## Scan disclosures
+
+The Obsidian directory's automated scan flags several things that are present
+in the code but unused. This is what they are:
+
+- **Network request calls** — PDF.js ships a transport layer for remote
+  documents. The plugin never uses it: it passes the vault file as a byte array
+  to `getDocument({ data })` with `useWorkerFetch: false`, and starts the PDF.js
+  worker from a local Blob URL. No URL is ever handed to PDF.js.
+- **Base64 encode/decode calls** — PDF.js decodes embedded font data and data
+  URIs with `atob`/`btoa`. The plugin's own worker bootstrap uses a plain string
+  in a Blob, not base64.
+- **Unrecognized WASM files** — PDF.js contains optional JPEG 2000 and ICC
+  profile paths that would fetch `.wasm` files. None are bundled or fetched, so
+  those image types degrade instead.
+- **GPL-3.0 copyleft** — intentional; derivative work must stay GPL-3.0-only.
+
+The malware, obfuscation and network-request scans are not available for this
+bundle (it is a 3.5 MB, unminified PDF.js build); that is a scanner limitation,
+not a finding about the code.
 
 ## Privacy
 
@@ -166,3 +196,9 @@ license included under `vendor/pdfjs/`. See [`NOTICE.md`](NOTICE.md).
 This repository is generated from
 [`itsplawan/waspline-reader-with-dp`](https://github.com/itsplawan/waspline-reader-with-dp)
 and is overwritten on every release. Do not edit it here.
+
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md): the plugin is GPL-3.0-only, built with
+`npm ci && npm run build`, and all changes are made through the monorepo, not
+this generated repository.

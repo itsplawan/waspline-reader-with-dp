@@ -54,23 +54,55 @@ body.waspline-line .markdown-preview-view .callout :is(p, li) {
 .wl-pdf-toolbar {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 4px 10px;
   padding: 6px 12px;
   border-bottom: 1px solid var(--background-modifier-border);
   color: var(--text-muted);
   font-size: 12px;
 }
 
-.wl-pdf-pages {
-  font-variant-numeric: tabular-nums;
+.wl-pdf-brand {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--text-normal);
+  white-space: nowrap;
+  user-select: none;
 }
 
-.wl-pdf-zoomgroup {
+.wl-pdf-brand-mark {
+  font-size: 16px;
+  line-height: 1;
+  color: var(--interactive-accent);
+}
+
+.wl-pdf-group {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.wl-pdf-grow {
+  margin-left: auto;
+}
+
+.wl-pdf-pages {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wl-pdf-page-input {
+  width: 52px;
+  padding: 3px 6px;
+  font-size: 12px;
+  text-align: center;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
 }
 
 .wl-pdf-btn {
@@ -97,6 +129,12 @@ body.waspline-line .markdown-preview-view .callout :is(p, li) {
   color: var(--text-on-accent);
 }
 
+.wl-pdf-icon {
+  min-width: 26px;
+  padding: 0 6px;
+  font-size: 14px;
+}
+
 .wl-pdf-zoom {
   min-width: 42px;
   text-align: center;
@@ -110,6 +148,7 @@ body.waspline-line .markdown-preview-view .callout :is(p, li) {
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: stable;
+  touch-action: pan-x pan-y;
 }
 
 .wl-pdf-page {
@@ -125,7 +164,7 @@ body.waspline-line .markdown-preview-view .callout :is(p, li) {
   contain: layout paint style;
 }
 
-body.theme-dark .wl-pdf-page {
+.wl-pdf-invert .wl-pdf-page {
   background: #1e1e1e;
 }
 
@@ -136,10 +175,12 @@ body.theme-dark .wl-pdf-page {
   border-radius: 1px;
 }
 
-/* The page is painted as authored (a white sheet), then inverted for a dark
-   theme. The line colours are chosen against the *authored* page, exactly like
-   the extension, so they survive this inversion. */
-body.theme-dark .wl-pdf-page canvas {
+/* The page is painted as authored (a white sheet), then inverted when the
+   reader's own Invert is active — either because the theme is dark (auto) or
+   the Invert button forced it. The line colours are chosen against the
+   *authored* page, exactly like the extension, so they survive this
+   inversion. */
+.wl-pdf-invert .wl-pdf-page canvas {
   filter: invert(0.92) hue-rotate(180deg);
 }
 

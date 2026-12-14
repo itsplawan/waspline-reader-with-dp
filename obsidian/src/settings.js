@@ -11,7 +11,10 @@ export const DEFAULT_SETTINGS = {
   textColor: "",
   gradientSize: 50,
   autoContrast: true,
-  includeHeadings: false
+  includeHeadings: false,
+  // PDF page inversion, independent of the Obsidian theme:
+  // null follows the theme, true always inverts, false shows pages as authored.
+  invertPdf: null
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -30,6 +33,9 @@ export function mergeSettings(raw) {
   }
   if (typeof data.autoContrast === "boolean") out.autoContrast = data.autoContrast;
   if (typeof data.includeHeadings === "boolean") out.includeHeadings = data.includeHeadings;
+  if (data.invertPdf === null || typeof data.invertPdf === "boolean") {
+    out.invertPdf = data.invertPdf;
+  }
 
   if (Array.isArray(data.colors) && data.colors.length === 2) {
     out.colors = data.colors.map((c, i) => (HEX.test(c) ? c : DEFAULT_SETTINGS.colors[i]));
@@ -161,6 +167,27 @@ export class WaspLineSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       );
+
+    const invertValues = [
+      ["auto", "Auto (follow theme)"],
+      ["invert", "Always inverted (dark pages)"],
+      ["plain", "Always as authored (light pages)"]
+    ];
+    new Setting(containerEl)
+      .setName("PDF page style")
+      .setDesc(
+        "Invert the PDF page independent of the Obsidian theme. Auto inverts in a dark theme; the top bar's Invert button switches between Always inverted and Always as authored."
+      )
+      .addDropdown((d) => {
+        for (const [value, label] of invertValues) d.addOption(value, label);
+        const current = this.plugin.settings.invertPdf;
+        d.setValue(current === null ? "auto" : current ? "invert" : "plain");
+        return d.onChange(async (v) => {
+          this.plugin.settings.invertPdf =
+            v === "auto" ? null : v === "invert";
+          await this.plugin.saveSettings();
+        });
+      });
 
     new Setting(containerEl).addButton((b) =>
       b.setButtonText("Reset to defaults").onClick(async () => {

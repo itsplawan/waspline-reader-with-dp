@@ -76,11 +76,18 @@ export class WaspLinePdfView extends ItemView {
     this.layoutToken = 0;
     this.scroller = null;
     this.toolbar = null;
-    this.pageLabel = null;
+    this.prevButton = null;
+    this.nextButton = null;
+    this.pageInput = null;
+    this.pageCount = null;
     this.zoomLabel = null;
     this.fitButton = null;
+    this.waspButton = null;
+    this.invertButton = null;
     this.scale = 1;
     this.fitMode = true;
+    this._previewFrame = 0;
+    this._pendingPreview = null;
     this.defaultDims = { w: 612, h: 792 };
     this.dims = {};
     this._colorSig = null;
@@ -104,17 +111,52 @@ export class WaspLinePdfView extends ItemView {
     this.contentEl.addClass("wl-pdf");
 
     this.toolbar = this.contentEl.createDiv({ cls: "wl-pdf-toolbar" });
-    this.pageLabel = this.toolbar.createSpan({ cls: "wl-pdf-pages" });
 
-    const zoomGroup = this.toolbar.createDiv({ cls: "wl-pdf-zoomgroup" });
+    const brand = this.toolbar.createDiv({ cls: "wl-pdf-brand" });
+    brand.createSpan({ cls: "wl-pdf-brand-mark", text: "\u224B" });
+    brand.createSpan({ cls: "wl-pdf-brand-text", text: "WaspLine PDF" });
+
+    // Page navigation: prev, jump-to-page, / total, next — like the extension.
+    const navGroup = this.toolbar.createDiv({ cls: "wl-pdf-group" });
+    this.prevButton = navGroup.createEl("button", {
+      cls: "wl-pdf-btn wl-pdf-icon",
+      text: "\u2039",
+      attr: {
+        type: "button",
+        "aria-label": "Previous page",
+        title: "Previous page"
+      }
+    });
+    this.pageInput = navGroup.createEl("input", {
+      cls: "wl-pdf-page-input",
+      attr: {
+        type: "number",
+        min: "1",
+        value: "1",
+        "aria-label": "Current page number",
+        title: "Jump to page"
+      }
+    });
+    this.pageCount = navGroup.createSpan({ cls: "wl-pdf-pages", text: "/ 0" });
+    this.nextButton = navGroup.createEl("button", {
+      cls: "wl-pdf-btn wl-pdf-icon",
+      text: "\u203A",
+      attr: {
+        type: "button",
+        "aria-label": "Next page",
+        title: "Next page"
+      }
+    });
+
+    const zoomGroup = this.toolbar.createDiv({ cls: "wl-pdf-group" });
     const zoomOut = zoomGroup.createEl("button", {
-      cls: "wl-pdf-btn",
+      cls: "wl-pdf-btn wl-pdf-icon",
       text: "\u2212",
       attr: { type: "button", "aria-label": "Zoom out" }
     });
     this.zoomLabel = zoomGroup.createSpan({ cls: "wl-pdf-zoom" });
     const zoomIn = zoomGroup.createEl("button", {
-      cls: "wl-pdf-btn",
+      cls: "wl-pdf-btn wl-pdf-icon",
       text: "+",
       attr: { type: "button", "aria-label": "Zoom in" }
     });
@@ -122,6 +164,29 @@ export class WaspLinePdfView extends ItemView {
       cls: "wl-pdf-btn wl-pdf-fit",
       text: "Fit width",
       attr: { type: "button" }
+    });
+
+    // Reading effects: the same toggles the extension's top bar carries.
+    const effectsGroup = this.toolbar.createDiv({
+      cls: "wl-pdf-group wl-pdf-grow"
+    });
+    this.waspButton = effectsGroup.createEl("button", {
+      cls: "wl-pdf-btn wl-pdf-toggle",
+      text: "WaspLine",
+      attr: {
+        type: "button",
+        "aria-pressed": "true",
+        title: "Toggle the reading gradient"
+      }
+    });
+    this.invertButton = effectsGroup.createEl("button", {
+      cls: "wl-pdf-btn wl-pdf-toggle",
+      text: "Invert",
+      attr: {
+        type: "button",
+        "aria-pressed": "false",
+        title: "Invert the page colours without changing the Obsidian theme"
+      }
     });
 
     this.registerDomEvent(zoomOut, "click", () => {
@@ -133,6 +198,20 @@ export class WaspLinePdfView extends ItemView {
     this.registerDomEvent(this.fitButton, "click", () => {
       this.fitWidth();
     });
+    this.registerDomEvent(this.prevButton, "click", () => this.stepPage(-1));
+    this.registerDomEvent(this.nextButton, "click", () => this.stepPage(1));
+    this.registerDomEvent(this.pageInput, "change", () => {
+      this.scrollToPage(this.pageInput.value);
+    });
+    this.registerDomEvent(this.pageInput, "keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        this.scrollToPage(this.pageInput.value);
+        this.pageInput.blur();
+      }
+    });
+    this.registerDomEvent(this.waspButton, "click", () => this.toggleWasp());
+    this.registerDomEvent(this.invertButton, "click", () => this.toggleInvert());
 
     this.scroller = this.contentEl.createDiv({ cls: "wl-pdf-scroll" });
     this.registerDomEvent(
@@ -141,6 +220,8 @@ export class WaspLinePdfView extends ItemView {
       () => this.scheduleLabel(),
       { passive: true }
     );
+    this.wireGestures();
+    this.applyInvert();
 
     // A sidebar toggle or a window resize changes how much width a page has.
     // In fit-width mode the document follows it; in manual zoom it does not.
@@ -874,13 +955,18 @@ export class WaspLinePdfView extends ItemView {
   }
 
   updatePageLabel() {
-    if (!this.pageLabel) return;
+    if (!this.pageInput) return;
     const total = this.pdf ? this.pdf.numPages : 0;
     if (!total) {
-      this.pageLabel.textContent = "";
+      this.pageInput.value = "1";
+      if (this.pageCount) this.pageCount.textContent = "/ 0";
       return;
     }
-    this.pageLabel.textContent = `${this.anchorPage()} / ${total}`;
+    // Never rewrite the input while the reader is typing a jump.
+    if (document.activeElement !== this.pageInput) {
+      this.pageInput.value = String(this.anchorPage());
+    }
+    if (this.pageCount) this.pageCount.textContent = `/ ${total}`;
   }
 
   anchorPage() {
@@ -896,7 +982,10 @@ export class WaspLinePdfView extends ItemView {
 
   scrollToPage(num) {
     if (!this.scroller) return;
-    const entry = this.entries[num - 1];
+    const value = parseInt(num, 10);
+    if (!Number.isFinite(value)) return;
+    const target = clamp(value, 1, this.pdf ? this.pdf.numPages : 1);
+    const entry = this.entries[target - 1];
     if (!entry) return;
     const top =
       entry.el.getBoundingClientRect().top -
@@ -914,6 +1003,57 @@ export class WaspLinePdfView extends ItemView {
       this.fitButton.classList.toggle("is-active", this.fitMode);
       this.fitButton.setAttribute("aria-pressed", String(this.fitMode));
     }
+    if (this.waspButton) {
+      const on = this.plugin.settings.enabled;
+      this.waspButton.setAttribute("aria-pressed", String(on));
+    }
+    this.applyInvert();
+  }
+
+  // -------------------------------------------------------------------------
+  // Toolbar actions
+  // -------------------------------------------------------------------------
+
+  stepPage(delta) {
+    const current = parseInt(this.pageInput.value, 10) || this.anchorPage();
+    this.scrollToPage(current + delta);
+  }
+
+  toggleWasp() {
+    const settings = this.plugin.settings;
+    settings.enabled = !settings.enabled;
+    void this.plugin.saveSettings();
+    this.applyToolbar();
+  }
+
+  /**
+   * Invert the page independent of the Obsidian theme. `invertPdf` is tri-state:
+   * `null` follows the theme (dark themes invert automatically, light ones do
+   * not), `true` always inverts and `false` always shows the page as authored.
+   * The toolbar button flips between the two explicit states.
+   */
+  toggleInvert() {
+    const settings = this.plugin.settings;
+    settings.invertPdf =
+      settings.invertPdf === null
+        ? !this.isDarkTheme()
+        : !settings.invertPdf;
+    void this.plugin.saveSettings();
+    this.applyInvert();
+  }
+
+  isDarkTheme() {
+    return document.body.classList.contains("theme-dark");
+  }
+
+  applyInvert() {
+    const settings = this.plugin.settings;
+    const on =
+      settings.invertPdf === null ? this.isDarkTheme() : settings.invertPdf;
+    this.contentEl.classList.toggle("wl-pdf-invert", on);
+    if (this.invertButton) {
+      this.invertButton.setAttribute("aria-pressed", String(on));
+    }
   }
 
   setScale(next) {
@@ -929,8 +1069,8 @@ export class WaspLinePdfView extends ItemView {
     this.rebuild(this.fitScale());
   }
 
-  rebuild(scale) {
-    const anchor = this.anchorPage();
+  rebuild(scale, anchor) {
+    const pageAnchor = this.anchorPage();
     this.scale = scale;
     this.buildPages();
     this.applyToolbar();
@@ -938,8 +1078,220 @@ export class WaspLinePdfView extends ItemView {
     // position is close; landing on the page the reader was looking at is
     // more useful after a zoom than a pixel offset.
     window.requestAnimationFrame(() => {
-      if (this.scroller) this.scrollToPage(anchor);
+      if (!this.scroller) return;
+      if (anchor) this.scrollToZoomAnchor(anchor);
+      else this.scrollToPage(pageAnchor);
     });
+  }
+
+  // -------------------------------------------------------------------------
+  // Gesture zoom (pinch, trackpad, Ctrl+wheel) — ported from the extension
+  // -------------------------------------------------------------------------
+
+  /** Pin a viewport point to a page and a position inside it. */
+  captureZoomAnchor(x, y) {
+    if (!this.scroller) return null;
+    let page = null;
+    const hit = document.elementFromPoint(x, y);
+    if (hit) page = hit.closest(".wl-pdf-page");
+    if (!page) {
+      let best = null;
+      let bestDist = Infinity;
+      for (const candidate of this.scroller.querySelectorAll(".wl-pdf-page")) {
+        const r = candidate.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        const d = Math.abs((r.top + r.bottom) / 2 - y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = candidate;
+        }
+      }
+      page = best;
+    }
+    if (!page) return null;
+    const r = page.getBoundingClientRect();
+    return {
+      page: page.dataset.page,
+      rx: (x - r.left) / Math.max(1, r.width),
+      ry: (y - r.top) / Math.max(1, r.height),
+      x,
+      y
+    };
+  }
+
+  /** Keep the anchored page point under the cursor or fingers. */
+  scrollToZoomAnchor(anchor) {
+    if (!anchor || !this.scroller) return;
+    const page = this.scroller.querySelector(
+      `.wl-pdf-page[data-page="${anchor.page}"]`
+    );
+    if (!page) return;
+    const r = page.getBoundingClientRect();
+    const dx = r.left + anchor.rx * r.width - anchor.x;
+    const dy = r.top + anchor.ry * r.height - anchor.y;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+      this.scroller.scrollLeft += dx;
+      this.scroller.scrollTop += dy;
+    }
+  }
+
+  wheelDeltaPx(e) {
+    if (e.deltaMode === 1) return e.deltaY * 33;
+    if (e.deltaMode === 2) return e.deltaY * (window.innerHeight || 800);
+    return e.deltaY;
+  }
+
+  /** Lightweight visual zoom while a gesture is in progress. */
+  applyZoomPreview(scale, anchor) {
+    this._pendingPreview = { scale, anchor };
+    if (this._previewFrame) return;
+    this._previewFrame = window.requestAnimationFrame(() => {
+      this._previewFrame = 0;
+      const next = this._pendingPreview;
+      this._pendingPreview = null;
+      if (!next || !this.scroller) return;
+      this.scroller.style.zoom = String(
+        clamp(next.scale, MIN_SCALE, MAX_SCALE) / this.scale
+      );
+      if (this.zoomLabel) {
+        this.zoomLabel.textContent = `${Math.round(next.scale * 100)}%`;
+      }
+      if (next.anchor) this.scrollToZoomAnchor(next.anchor);
+    });
+  }
+
+  clearZoomPreview() {
+    if (this._previewFrame) window.cancelAnimationFrame(this._previewFrame);
+    this._previewFrame = 0;
+    this._pendingPreview = null;
+    if (this.scroller) this.scroller.style.zoom = "";
+    this.applyToolbar();
+  }
+
+  /** Replace the preview with a real re-render at the final scale. */
+  commitZoomPreview(scale, anchor) {
+    this.clearZoomPreview();
+    const next = clamp(scale, MIN_SCALE, MAX_SCALE);
+    if (Math.abs(next - this.scale) >= 0.0001) {
+      this.fitMode = false;
+      this.rebuild(next, anchor);
+    }
+  }
+
+  wireGestures() {
+    const scroller = this.scroller;
+    if (!scroller) return;
+    let pinch = null;
+    let wheel = null;
+
+    const distance = (a, b) =>
+      Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const midpoint = (a, b) => ({
+      x: (a.clientX + b.clientX) / 2,
+      y: (a.clientY + b.clientY) / 2
+    });
+
+    const endPinch = () => {
+      if (!pinch) return;
+      const finished = pinch;
+      pinch = null;
+      this.commitZoomPreview(finished.scale, finished.anchor);
+    };
+
+    // Two-finger pinch on touch screens. `touch-action` in the stylesheet
+    // keeps the browser from page-zooming, so the document itself scales.
+    this.registerDomEvent(
+      scroller,
+      "touchstart",
+      (e) => {
+        if (e.touches.length !== 2 || !this.pdf) return;
+        const [a, b] = e.touches;
+        const dist = distance(a, b);
+        if (dist < 24) return;
+        const mid = midpoint(a, b);
+        pinch = {
+          startDist: dist,
+          startScale: this.scale,
+          scale: this.scale,
+          anchor: this.captureZoomAnchor(mid.x, mid.y)
+        };
+      },
+      { passive: true }
+    );
+
+    this.registerDomEvent(
+      scroller,
+      "touchmove",
+      (e) => {
+        if (!pinch || e.touches.length !== 2) return;
+        e.preventDefault();
+        const [a, b] = e.touches;
+        const dist = distance(a, b);
+        if (pinch.startDist <= 0) return;
+        const mid = midpoint(a, b);
+        pinch.scale = clamp(
+          pinch.startScale * (dist / pinch.startDist),
+          MIN_SCALE,
+          MAX_SCALE
+        );
+        if (pinch.anchor) {
+          pinch.anchor.x = mid.x;
+          pinch.anchor.y = mid.y;
+        }
+        this.applyZoomPreview(pinch.scale, pinch.anchor);
+      },
+      { passive: false }
+    );
+
+    this.registerDomEvent(
+      scroller,
+      "touchend",
+      (e) => {
+        if (pinch && e.touches.length < 2) endPinch();
+      },
+      { passive: true }
+    );
+    this.registerDomEvent(scroller, "touchcancel", endPinch, { passive: true });
+
+    // Trackpad pinch and Ctrl+wheel. Chromium reports trackpad pinch as a
+    // wheel event with ctrlKey set; both paths scale the PDF, not the page.
+    this.registerDomEvent(
+      scroller,
+      "wheel",
+      (e) => {
+        if (!e.ctrlKey || !this.pdf) return;
+        e.preventDefault();
+        const now = performance.now();
+        if (!wheel || now - wheel.at > 600) {
+          wheel = {
+            scale: this.scale,
+            anchor: this.captureZoomAnchor(e.clientX, e.clientY),
+            at: now,
+            timer: 0
+          };
+        }
+        wheel.at = now;
+        const exponent = clamp(-this.wheelDeltaPx(e) * 0.003, -0.6, 0.6);
+        wheel.scale = clamp(
+          wheel.scale * Math.exp(exponent),
+          MIN_SCALE,
+          MAX_SCALE
+        );
+        if (wheel.anchor) {
+          wheel.anchor.x = e.clientX;
+          wheel.anchor.y = e.clientY;
+        }
+        this.applyZoomPreview(wheel.scale, wheel.anchor);
+        window.clearTimeout(wheel.timer);
+        wheel.timer = window.setTimeout(() => {
+          if (!wheel) return;
+          const finished = wheel;
+          wheel = null;
+          this.commitZoomPreview(finished.scale, finished.anchor);
+        }, 150);
+      },
+      { passive: false }
+    );
   }
 
   /**
@@ -1027,6 +1379,10 @@ export class WaspLinePdfView extends ItemView {
     this.layoutToken++;
     window.clearTimeout(this._labelTimer);
     window.clearTimeout(this._resizeTimer);
+    if (this._previewFrame) window.cancelAnimationFrame(this._previewFrame);
+    this._previewFrame = 0;
+    this._pendingPreview = null;
+    if (this.scroller) this.scroller.style.zoom = "";
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
