@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1
+
+- Patch release for the Community directory review.
+- Release assets are built by the generated repository's GitHub Actions
+  workflow from the committed lockfile, and carry build provenance
+  attestations.
+- The PDF text layer uses only widely supported CSS, so the directory linter no
+  longer flags it.
+- No changes to the reading experience: Markdown colouring and the PDF reader
+  behave exactly as in 0.2.0.
+
 ## 0.2.0
 
 - A PDF reader for the vault: right-click a PDF and choose **Open with WaspLine
