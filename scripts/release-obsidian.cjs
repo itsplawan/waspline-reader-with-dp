@@ -69,7 +69,31 @@ function gitToken() {
 }
 
 async function api(token, method, route, body) {
-  const res = await fetch(route.startsWith("http") ? route : API + route, {
+  // Reads are safe to retry; a dropped connection should not abort a release.
+  const attempts = method === "GET" ? 3 : 1;
+  let res;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      res = await request(token, method, route, body);
+      break;
+    } catch (error) {
+      const transient =
+        error.name === "TimeoutError" || error.name === "TypeError";
+      if (!transient || attempt >= attempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+    }
+  }
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) {
+    const message = data && data.message ? data.message : text;
+    throw new Error(`${method} ${route} -> ${res.status} ${message}`);
+  }
+  return data;
+}
+
+function request(token, method, route, body) {
+  return fetch(route.startsWith("http") ? route : API + route, {
     method,
     signal: AbortSignal.timeout(20000),
     headers: {
@@ -81,13 +105,6 @@ async function api(token, method, route, body) {
     },
     body: body ? JSON.stringify(body) : undefined
   });
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) {
-    const message = data && data.message ? data.message : text;
-    throw new Error(`${method} ${route} -> ${res.status} ${message}`);
-  }
-  return data;
 }
 
 /** The changelog section for this version, without the heading line. */
