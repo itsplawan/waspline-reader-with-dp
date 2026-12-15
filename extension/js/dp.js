@@ -3,10 +3,13 @@
 
 var origtitle;
 var postloaddelay;
-var dphotkeylistener;
 var timestamp = Math.round(new Date().getTime() / 1000.0);
 var currentSettings = null;
 var cloakBound = false;
+var pageChromeObserver = null;
+var pageChromeTimer = null;
+var BLANK_FAVICON =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAAZiS0dEAP8A/wD/oL2nkwAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB9oFFAADATTAuQQAAAAZdEVYdENvbW1lbnQAQ3JlYXRlZCB3aXRoIEdJTVBXgQ4XAAAAEklEQVQ4y2NgGAWjYBSMAggAAAQQAAGFP6pyAAAAAElFTkSuQmCC';
 
 function addCloak(sfw, f, fsize, u, bg, text, table, link, bold, o1, o2, collapseimage, customcss) {
   // Inject CSS into page
@@ -282,6 +285,7 @@ function removeCss(name) {
     jQuery("style[__decreased__='productivity" + timestamp + "']").remove();
   else jQuery("style[__decreased__='" + name + "']").remove();
   if (typeof name === 'undefined') {
+    stopPageChromeWatcher();
     faviconrestore();
     titleRestore();
     jQuery('body').unbind('DOMSubtreeModified.decreasedproductivity' + timestamp);
@@ -309,6 +313,23 @@ function removeCss(name) {
 function applyCloak(settings) {
   if (!settings) return;
   currentSettings = settings;
+
+  // Page-chrome treatments must run every time the cloak is applied, not just
+  // on the initial load: cloaking an already-open tab (toolbar icon, hotkey, or
+  // a settings change) goes through the "set-cloak" path below, which used to
+  // skip these and leave the real favicon/title visible.
+  if (settings.disableFavicons === 'true') faviconblank();
+  else faviconrestore();
+  if (settings.hidePageTitles === 'true') {
+    replaceTitle(settings.pageTitleText);
+    titleBind(settings.pageTitleText);
+  } else {
+    titleRestore();
+  }
+  if (settings.disableFavicons === 'true' || settings.hidePageTitles === 'true')
+    startPageChromeWatcher();
+  else stopPageChromeWatcher();
+
   addCloak(
     settings.sfwmode,
     settings.font,
@@ -373,22 +394,30 @@ function injectInitialStealth(settings) {
 
 // Favicon.js - Change favicon dynamically [http://ajaxify.com/run/favicon].
 function faviconblank() {
-  jQuery(document).ready(function () {
-    if (!jQuery('link#decreasedproductivity' + timestamp).length) {
-      var link = document.createElement('link');
-      link.type = 'image/x-icon';
-      link.rel = 'shortcut icon';
-      link.id = 'decreasedproductivity' + timestamp;
-      link.href =
-        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAAZiS0dEAP8A/wD/oL2nkwAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB9oFFAADATTAuQQAAAAZdEVYdENvbW1lbnQAQ3JlYXRlZCB3aXRoIEdJTVBXgQ4XAAAAEklEQVQ4y2NgGAWjYBSMAggAAAQQAAGFP6pyAAAAAElFTkSuQmCC';
-      faviconclear();
-      document.getElementsByTagName('head')[0].appendChild(link);
-    }
-  });
+  var head = document.head || document.getElementsByTagName('head')[0];
+  if (!head) {
+    // Head has not been parsed yet; try again shortly.
+    setTimeout(faviconblank, 50);
+    return;
+  }
+  faviconclear();
+  var link = document.getElementById('decreasedproductivity' + timestamp);
+  if (!link) {
+    link = document.createElement('link');
+    link.type = 'image/x-icon';
+    link.id = 'decreasedproductivity' + timestamp;
+    head.appendChild(link);
+  }
+  if (link.getAttribute('rel') !== 'shortcut icon')
+    link.setAttribute('rel', 'shortcut icon');
+  if (link.getAttribute('href') !== BLANK_FAVICON)
+    link.setAttribute('href', BLANK_FAVICON);
 }
 
 function faviconclear() {
   jQuery("link[rel='shortcut icon'], link[rel='icon']").each(function () {
+    // Never strip our own blank icon; pages re-add theirs and we re-run this.
+    if (this.id && this.id.indexOf('decreasedproductivity') === 0) return;
     jQuery(this).attr('data-rel', jQuery(this).attr('rel')).removeAttr('rel');
   });
 }
@@ -422,6 +451,45 @@ function titleRestore() {
   if (origtitle) document.title = origtitle;
 }
 
+// Re-apply the fake title/blank favicon. Dynamic apps (Gmail, web apps) rewrite
+// these after load, which is why a one-time apply is not enough.
+function enforcePageChrome() {
+  if (!currentSettings) return;
+  if (currentSettings.hidePageTitles === 'true')
+    replaceTitle(currentSettings.pageTitleText);
+  if (currentSettings.disableFavicons === 'true') faviconblank();
+}
+
+function stopPageChromeWatcher() {
+  if (pageChromeObserver) {
+    pageChromeObserver.disconnect();
+    pageChromeObserver = null;
+  }
+  if (pageChromeTimer) {
+    clearInterval(pageChromeTimer);
+    pageChromeTimer = null;
+  }
+}
+
+function startPageChromeWatcher() {
+  stopPageChromeWatcher();
+  var head = document.head || document.getElementsByTagName('head')[0];
+  if (head && window.MutationObserver) {
+    pageChromeObserver = new MutationObserver(function () {
+      enforcePageChrome();
+    });
+    pageChromeObserver.observe(head, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['rel', 'href']
+    });
+  }
+  // Fallback for pages that update the title without a head mutation we catch.
+  pageChromeTimer = setInterval(enforcePageChrome, 1000);
+}
+
 function normalizeCombo(value) {
   return String(value || '')
     .toLowerCase()
@@ -431,38 +499,84 @@ function normalizeCombo(value) {
     .trim();
 }
 
-function hotkeySet(hotkeys) {
-  if (dphotkeylistener) dphotkeylistener.reset();
-  if (!hotkeys || hotkeys.enableToggle !== 'true') return;
-  dphotkeylistener = new window.keypress.Listener();
-  var browser = hotkeys.browser || {};
+var hotkeyTargets = null;
+var hotkeyListenerBound = false;
 
-  // Skip a binding when the browser command already owns it, otherwise the
-  // action would fire twice.
-  if (hotkeys.hotkey && normalizeCombo(hotkeys.hotkey) !== browser.cloak) {
-    dphotkeylistener.simple_combo(hotkeys.hotkey.toLowerCase(), function () {
-      sendMessage({ reqtype: 'toggle' });
+function parseHotkey(value) {
+  var parts = String(value || '')
+    .toLowerCase()
+    .split(/[\s+]+/)
+    .filter(Boolean);
+  var combo = { ctrl: false, alt: false, shift: false, meta: false, key: '' };
+  for (var i = 0; i < parts.length; i++) {
+    var p = parts[i];
+    if (p === 'ctrl' || p === 'control') combo.ctrl = true;
+    else if (p === 'alt' || p === 'option') combo.alt = true;
+    else if (p === 'shift') combo.shift = true;
+    else if (p === 'command' || p === 'cmd' || p === 'meta') combo.meta = true;
+    else combo.key = p;
+  }
+  return combo.key ? combo : null;
+}
+
+function hotkeyMatches(event, combo) {
+  if (String(event.key || '').toLowerCase() !== combo.key) return false;
+  return (
+    event.ctrlKey === combo.ctrl &&
+    event.altKey === combo.alt &&
+    event.shiftKey === combo.shift &&
+    event.metaKey === combo.meta
+  );
+}
+
+function onHotkeyKeydown(event) {
+  if (!hotkeyTargets) return;
+  for (var i = 0; i < hotkeyTargets.length; i++) {
+    if (hotkeyMatches(event, hotkeyTargets[i].combo)) {
+      event.preventDefault();
+      event.stopPropagation();
+      sendMessage({ reqtype: hotkeyTargets[i].reqtype });
+      return;
+    }
+  }
+}
+
+function hotkeySet(hotkeys) {
+  // A native capture-phase listener is more robust than the old keypress
+  // library and behaves the same as a browser command would.
+  if (!hotkeyListenerBound) {
+    hotkeyListenerBound = true;
+    window.addEventListener('keydown', onHotkeyKeydown, true);
+  }
+  hotkeyTargets = [];
+  if (!hotkeys || hotkeys.enableToggle !== 'true') return;
+  var browser = hotkeys.browser || {};
+  var entries = [
+    { combo: hotkeys.hotkey, owner: browser.cloak, reqtype: 'toggle' },
+    {
+      combo: hotkeys.paranoidhotkey,
+      owner: browser.paranoid,
+      reqtype: 'toggleparanoid'
+    }
+  ];
+  if (hotkeys.wpEnable === 'true') {
+    entries.push({
+      combo: hotkeys.wpHotkey,
+      owner: browser.waspline,
+      reqtype: 'waspline-toggle'
     });
   }
-  if (
-    hotkeys.paranoidhotkey &&
-    normalizeCombo(hotkeys.paranoidhotkey) !== browser.paranoid
-  ) {
-    dphotkeylistener.simple_combo(
-      hotkeys.paranoidhotkey.toLowerCase(),
-      function () {
-        sendMessage({ reqtype: 'toggleparanoid' });
-      }
-    );
-  }
-  if (
-    hotkeys.wpEnable === 'true' &&
-    hotkeys.wpHotkey &&
-    normalizeCombo(hotkeys.wpHotkey) !== browser.waspline
-  ) {
-    dphotkeylistener.simple_combo(hotkeys.wpHotkey.toLowerCase(), function () {
-      sendMessage({ reqtype: 'waspline-toggle' });
-    });
+  for (var i = 0; i < entries.length; i++) {
+    var combo = parseHotkey(entries[i].combo);
+    if (!combo) continue;
+    // Skip a binding when the browser command owns it, otherwise the action
+    // would fire twice.
+    if (
+      entries[i].owner &&
+      normalizeCombo(entries[i].combo) === entries[i].owner
+    )
+      continue;
+    hotkeyTargets.push({ combo: combo, reqtype: entries[i].reqtype });
   }
 }
 
@@ -493,12 +607,6 @@ sendMessage({ reqtype: 'get-tab-state' }, function (response) {
   if (!response.enable || !response.settings) return;
 
   currentSettings = response.settings;
-  if (response.settings.disableFavicons === 'true') faviconblank();
-  if (response.settings.hidePageTitles === 'true') {
-    replaceTitle(response.settings.pageTitleText);
-    titleBind(response.settings.pageTitleText);
-  }
-
   injectInitialStealth(response.settings);
   applyCloak(response.settings);
 

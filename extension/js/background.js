@@ -5,7 +5,7 @@
 'use strict';
 
 const DEFAULT_SETTINGS = {
-  version: '0.49.4',
+  version: '0.49.5',
   enable: 'true',
   enableToggle: 'true',
   hotkey: 'CTRL SHIFT K',
@@ -43,7 +43,6 @@ const DEFAULT_SETTINGS = {
 
   // WaspLine
   wpEnable: 'true',
-  wpFollowCloak: 'true',
   wpHotkey: 'CTRL SHIFT L',
   wpMode: 'full',
   wpGradientSize: 50,
@@ -615,17 +614,12 @@ async function magician(enable, tabId, options = {}) {
       enable: true,
       settings: settingsForContent()
     });
-    if (!options.skipWasp && isTrue(S.wpEnable) && isTrue(S.wpFollowCloak)) {
-      await wpApply(tabId);
-    }
+    // Cloaking is independent of WaspLine; Alt+W toggles the gradient.
   } else {
     // Starting a fresh uncloaked state clears any manual WaspLine-off
     // override for this tab.
     wasplineOffTabs.delete(tabKey(tab));
     await sendToTab(tabId, { reqtype: 'set-cloak', enable: false });
-    if (!options.skipWasp && isTrue(S.wpEnable) && isTrue(S.wpFollowCloak)) {
-      await wpReset(tabId);
-    }
   }
   await updateAction(tabId, on);
 }
@@ -684,6 +678,14 @@ async function dpHandle(tab) {
     const currentlyOn = isTrue(S.enable);
     await saveSettings({ enable: currentlyOn ? 'false' : 'true' });
     await recursiveCloak(!currentlyOn, true);
+    // K toggles the global cloak; keep it gradient-free across every tab so
+    // re-cloaking can never show "both".
+    const tabs = await chrome.tabs.query({});
+    for (const tab of tabs) {
+      if (!tab.id || isRestrictedUrl(tab.url)) continue;
+      await wpReset(tab.id);
+    }
+    await saveTabState();
     return;
   }
 
@@ -700,6 +702,9 @@ async function dpHandle(tab) {
     cloakedTabs.add(key);
     uncloakedTabs.delete(key);
   }
+  // The cloak shortcut always leaves a plain page: drop any WaspLine gradient
+  // so cloaking can never show "both" and re-cloaking is cloak-only.
+  await wpReset(tab.id);
   await saveTabState();
 }
 
@@ -770,40 +775,79 @@ async function hotkeyChange() {
 // Context menus
 // ---------------------------------------------------------------------------
 
-async function setupContextMenus() {
-  await chrome.contextMenus.removeAll();
-  chrome.contextMenus.create({
+let contextMenuQueue = Promise.resolve();
+
+function contextMenuRemoveAll() {
+  return new Promise((resolve) => {
+    try {
+      chrome.contextMenus.removeAll(() => {
+        // Consume lastError so a racing rebuild cannot surface on Errors.
+        void chrome.runtime.lastError;
+        resolve();
+      });
+    } catch (_) {
+      resolve();
+    }
+  });
+}
+
+function contextMenuCreate(props) {
+  return new Promise((resolve) => {
+    try {
+      chrome.contextMenus.create(props, () => {
+        // A concurrent rebuild may already have created this id; read and
+        // ignore "duplicate id" so it does not appear on the Errors page.
+        void chrome.runtime.lastError;
+        resolve();
+      });
+    } catch (_) {
+      resolve();
+    }
+  });
+}
+
+async function buildContextMenus() {
+  if (!chrome.contextMenus) return;
+  await contextMenuRemoveAll();
+  await contextMenuCreate({
     id: 'dp-whitelist',
     title: chrome.i18n.getMessage('whitelistdomain') || 'Whitelist this Domain',
     contexts: ['action']
   });
-  chrome.contextMenus.create({
+  await contextMenuCreate({
     id: 'dp-blacklist',
     title: chrome.i18n.getMessage('blacklistdomain') || 'Blacklist this Domain',
     contexts: ['action']
   });
-  chrome.contextMenus.create({
+  await contextMenuCreate({
     id: 'dp-remove-list',
     title: chrome.i18n.getMessage('removelist') || 'Remove Domain from Lists',
     contexts: ['action']
   });
-  chrome.contextMenus.create({
+  await contextMenuCreate({
     id: 'dp-waspline',
     title: 'WaspLine: apply/remove on this tab',
     contexts: ['page', 'action']
   });
-  chrome.contextMenus.create({
+  await contextMenuCreate({
     id: 'dp-open-pdf',
     title: 'Open in WaspLine PDF Reader',
     contexts: ['page', 'link']
   });
   if (isTrue(S.showContext)) {
-    chrome.contextMenus.create({
+    await contextMenuCreate({
       id: 'dp-open-safe',
       title: chrome.i18n.getMessage('opensafely') || 'Safely open in new tab',
       contexts: ['link', 'image']
     });
   }
+}
+
+// Serialize rebuilds: init(), onInstalled, and a settings save can overlap and
+// race into "Cannot create item with duplicate id" errors.
+function setupContextMenus() {
+  contextMenuQueue = contextMenuQueue.then(buildContextMenus).catch(() => {});
+  return contextMenuQueue;
 }
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -1185,7 +1229,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     const key = tabKey(tab);
     if (
       isTrue(S.wpEnable) &&
-      (wasplineTabs.has(key) || (cloakedTabs.has(key) && isTrue(S.wpFollowCloak)))
+      wasplineTabs.has(key)
     ) {
       await wpApply(tab.id);
     }

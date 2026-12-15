@@ -43,7 +43,6 @@ var DEFAULT_SETTINGS = {
   blackList: '[]',
   whiteList: '[]',
   wpEnable: 'true',
-  wpFollowCloak: 'true',
   wpHotkey: 'CTRL SHIFT L',
   wpMode: 'full',
   wpGradientSize: 50,
@@ -81,7 +80,6 @@ var CHECKBOXES = [
   'showIcon',
   'showUpdateNotifications',
   'wpEnable',
-  'wpFollowCloak',
   'wpUseDpText',
   'wpAutoContrast',
   'wpIncludeHeadings',
@@ -209,7 +207,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   $(
-    '#enable, #enableToggle, #enableStickiness, #disableFavicons, #hidePageTitles, #showUnderline, #collapseimage, #removeBold, #showContext, #showIcon, #showUpdateNotifications, #wpEnable, #wpFollowCloak, #wpUseDpText, #wpAutoContrast, #wpIncludeHeadings, #pdfAutoOpen, #pdfDark, #pdfSkipAttachments, #pdfOverlayButton'
+    '#enable, #enableToggle, #enableStickiness, #disableFavicons, #hidePageTitles, #showUnderline, #collapseimage, #removeBold, #showContext, #showIcon, #showUpdateNotifications, #wpEnable, #wpUseDpText, #wpAutoContrast, #wpIncludeHeadings, #pdfAutoOpen, #pdfDark, #pdfSkipAttachments, #pdfOverlayButton'
   ).click(saveOptions);
 
   $('#iconTitle, #customcss').blur(saveOptions);

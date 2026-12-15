@@ -1,3 +1,10 @@
+v0.49.5 (2026-12-15)
+- Cloak (Ctrl+Shift+K) and WaspLine (Ctrl+Shift+L) are now independent: the
+  cloak never applies gradients and always leaves a gradient-free page.
+- The fake title and blank favicon are re-applied on dynamic pages (Gmail-style
+  apps) instead of only at load time.
+- Fixed "duplicate id" context-menu errors on the extension Errors page.
+
 v0.49.4 (2026-12-09)
 - Sharper PDF pages: canvases render above the display resolution (2x minimum,
   pixel-capped) and re-render when the display scale changes.

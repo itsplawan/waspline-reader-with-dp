@@ -68,7 +68,6 @@ async function main() {
     font: "Arial",
     fontsize: "12",
     wpEnable: "true",
-    wpFollowCloak: "true",
     wpMode: "full",
     wpColor1: "#0000FF",
     wpColor2: "#FF0000",
@@ -177,15 +176,182 @@ async function main() {
   const toggle = `new Promise((r) =>
     chrome.runtime.sendMessage({ reqtype: "toggle" }, () => setTimeout(r, 1400))
   )`;
+  const wasplineToggle = `new Promise((r) =>
+    chrome.runtime.sendMessage({ reqtype: "waspline-toggle" }, () => setTimeout(r, 1400))
+  )`;
+
   await tab.evaluate(waspCtx.id, toggle, true);
   state = await tab.evaluate(waspCtx.id, probe, true);
   check("Cloak hotkey applies cloak CSS", state.styles === 1, state);
-  check("Cloak hotkey applies WaspLine", state.spans > 1000, state);
+  check("Cloak no longer applies WaspLine", state.spans === 0, state);
+
+  await tab.evaluate(waspCtx.id, wasplineToggle, true);
+  state = await tab.evaluate(waspCtx.id, probe, true);
+  check("WaspLine hotkey applies WaspLine", state.spans > 1000, state);
+
+  await tab.evaluate(waspCtx.id, wasplineToggle, true);
+  state = await tab.evaluate(waspCtx.id, probe, true);
+  check("WaspLine hotkey removes WaspLine", state.spans === 0, state);
 
   await tab.evaluate(waspCtx.id, toggle, true);
   state = await tab.evaluate(waspCtx.id, probe, true);
   check("Cloak hotkey removes cloak CSS", state.styles === 0, state);
-  check("Cloak hotkey removes WaspLine", state.spans === 0, state);
+
+  // ---------------------------------------------------------------------
+  // 2b. Paranoid keeps text readable, hides media and page chrome
+  // ---------------------------------------------------------------------
+  await options.evaluate(
+    optionsCtx,
+    `new Promise((r) => chrome.storage.local.set({
+      sfwmode: "Paranoid",
+      savedsfwmode: "",
+      hidePageTitles: "true",
+      pageTitleText: "Google Chrome",
+      disableFavicons: "true",
+      maxwidth: "0",
+      maxheight: "0",
+      wpEnable: "false"
+    }, r))`,
+    true
+  );
+  await options.evaluate(
+    optionsCtx,
+    `new Promise((r) => chrome.runtime.sendMessage({ reqtype: "settings-changed" }, () => setTimeout(r, 800)))`,
+    true
+  );
+
+  await tab.send("Page.navigate", { url: absoluteUrl("/login.html") });
+  await tab.send("Page.bringToFront");
+  await sleep(1500);
+  const loginCtx = await waitFor(() => findWaspContext(tab), 8000);
+  if (!loginCtx) throw new Error("Content script missing on the login fixture");
+
+  const paranoidProbe = `(() => {
+    const h1 = document.querySelector("h1");
+    const img = document.querySelector("img");
+    return {
+      title: document.title,
+      cloakStyle: document.querySelectorAll("style[__decreased__^='productivity']").length,
+      blankIcon: !!document.querySelector("link[id^='decreasedproductivity']"),
+      h1Fill: getComputedStyle(h1).webkitTextFillColor,
+      h1Text: h1.textContent.trim(),
+      imgDisplay: img ? getComputedStyle(img).display : null,
+      bodyBg: getComputedStyle(document.body).backgroundColor
+    };
+  })()`;
+
+  // Cloak an already-open tab: the page-chrome settings must still apply.
+  const loginState = await tab.evaluate(loginCtx.id, paranoidProbe);
+  if (loginState.cloakStyle) {
+    await tab.evaluate(
+      loginCtx.id,
+      `new Promise((r) => chrome.runtime.sendMessage({ reqtype: "toggle" }, () => setTimeout(r, 1000)))`,
+      true
+    );
+  }
+  await tab.evaluate(
+    loginCtx.id,
+    `new Promise((r) => chrome.runtime.sendMessage({ reqtype: "toggle" }, () => setTimeout(r, 1200)))`,
+    true
+  );
+
+  const cloaked = await tab.evaluate(loginCtx.id, paranoidProbe);
+  check(
+    "Cloaking an open tab applies the fake title",
+    cloaked.cloakStyle === 1 && cloaked.title === "Google Chrome",
+    cloaked
+  );
+  check("Cloaking an open tab blanks the favicon", cloaked.blankIcon === true, cloaked);
+  check(
+    "Paranoid keeps page text readable",
+    cloaked.h1Fill !== "rgba(0, 0, 0, 0)" && cloaked.h1Text.length > 0,
+    cloaked
+  );
+  check(
+    "Paranoid hides images",
+    cloaked.imgDisplay === "none",
+    cloaked
+  );
+
+  await tab.evaluate(
+    loginCtx.id,
+    `new Promise((r) => chrome.runtime.sendMessage({ reqtype: "toggle" }, () => setTimeout(r, 1000)))`,
+    true
+  );
+  const uncloaked = await tab.evaluate(loginCtx.id, paranoidProbe);
+  check(
+    "Uncloaking restores the real title",
+    uncloaked.cloakStyle === 0 && uncloaked.title !== "Google Chrome",
+    uncloaked
+  );
+
+  // Dynamic pages rewrite the title/favicon after load (Gmail does this); the
+  // cloak must keep re-applying the fake title and blank favicon.
+  await tab.send("Page.navigate", { url: absoluteUrl("/dynamic.html") });
+  await tab.send("Page.bringToFront");
+  await sleep(1200);
+  const dynCtx = await waitFor(() => findWaspContext(tab), 8000);
+  if (!dynCtx) throw new Error("Content script missing on the dynamic fixture");
+
+  const dynProbe = `(() => ({
+    title: document.title,
+    cloakStyle: document.querySelectorAll("style[__decreased__^='productivity']").length,
+    blankIcon: !!document.querySelector("link[id^='decreasedproductivity']"),
+    relIcons: document.querySelectorAll("link[rel*='icon']").length
+  }))()`;
+
+  const dynBefore = await tab.evaluate(dynCtx.id, dynProbe);
+  if (dynBefore.cloakStyle) {
+    await tab.evaluate(
+      dynCtx.id,
+      `new Promise((r) => chrome.runtime.sendMessage({ reqtype: "toggle" }, () => setTimeout(r, 1000)))`,
+      true
+    );
+  }
+  await tab.evaluate(
+    dynCtx.id,
+    `new Promise((r) => chrome.runtime.sendMessage({ reqtype: "toggle" }, () => setTimeout(r, 1000)))`,
+    true
+  );
+  // Let the page's own timer rewrite the title/favicon several times.
+  await sleep(1600);
+
+  const dyn = await tab.evaluate(dynCtx.id, dynProbe);
+  check(
+    "Dynamic page keeps the fake title",
+    dyn.cloakStyle === 1 && dyn.title === "Google Chrome",
+    dyn
+  );
+  check(
+    "Dynamic page keeps the favicon blank",
+    dyn.blankIcon === true && dyn.relIcons === 1,
+    dyn
+  );
+
+  await tab.evaluate(
+    dynCtx.id,
+    `new Promise((r) => chrome.runtime.sendMessage({ reqtype: "toggle" }, () => setTimeout(r, 1000)))`,
+    true
+  );
+
+  // Restore the baseline for the remaining sections.
+  await options.evaluate(
+    optionsCtx,
+    `new Promise((r) => chrome.storage.local.set({
+      sfwmode: "SFW",
+      savedsfwmode: "",
+      hidePageTitles: "false",
+      pageTitleText: "Google Chrome",
+      disableFavicons: "false",
+      wpEnable: "true"
+    }, r))`,
+    true
+  );
+  await options.evaluate(
+    optionsCtx,
+    `new Promise((r) => chrome.runtime.sendMessage({ reqtype: "settings-changed" }, () => setTimeout(r, 800)))`,
+    true
+  );
 
   // ---------------------------------------------------------------------
   // 3. Options page
@@ -196,7 +362,6 @@ async function main() {
       title: document.title,
       tabs: [...document.querySelectorAll("#tabs ul li a")].map((a) => a.textContent),
       wpEnable: document.getElementById("wpEnable")?.checked,
-      wpFollowCloak: document.getElementById("wpFollowCloak")?.checked,
       wpHotkey: document.getElementById("wpHotkey")?.value,
       wpGradientSize: document.getElementById("wpGradientSize")?.value,
       pdfAutoOpen: document.getElementById("pdfAutoOpen")?.checked,

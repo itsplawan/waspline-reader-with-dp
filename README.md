@@ -33,13 +33,14 @@ required to use it.
 ## Features
 
 - **Cloak any page** with a consistent background, text colour, link colour, and
-  optional image treatment.
+  optional image treatment. Cloaking is independent of WaspLine.
 - **WaspLine gradients** over readable text, with full per-character rendering
   or a lighter fast mode.
-- **One hotkey for both**: `Ctrl+Shift+K` toggles the cloak and WaspLine
-  together when "Apply With Cloak" is on.
-- **WaspLine on demand**: `Ctrl+Shift+L` toggles gradients without changing the
-  cloak.
+- **WaspLine on demand**: `Ctrl+Shift+L` toggles gradients on the current tab
+  without changing the cloak.
+
+> Shortcuts at a glance: `Ctrl+Shift+K` cloak, `Ctrl+Shift+L` WaspLine,
+> `Alt+P` Paranoid. Nothing applies WaspLine until you ask for it.
 - **PDF auto-open**: PDF links open in the bundled reader instead of the
   browser viewer, with domain exceptions and attachment detection.
 - **Or keep the browser's viewer**: turn auto-open off and a floating WaspLine
@@ -76,8 +77,8 @@ there at any time.
 
 | Default | Action |
 | --- | --- |
-| `Ctrl+Shift+K` | Toggle the DP cloak and WaspLine together (when "Apply With Cloak" is on) |
-| `Ctrl+Shift+L` | Toggle WaspLine alone |
+| `Ctrl+Shift+K` | Toggle the DP cloak on the current tab |
+| `Ctrl+Shift+L` | Toggle WaspLine gradients (independent of the cloak) |
 | `Alt+P` | Toggle Paranoid mode |
 | Not set | Open Options |
 | Not set | Open the current PDF in the WaspLine reader |
@@ -98,7 +99,6 @@ shortcut (for example to `Alt+X`).
 Open **Options -> WaspLine**:
 
 - **Enable WaspLine** - master switch.
-- **Apply With Cloak** - when on, the cloak hotkey applies and removes both.
 - **WaspLine Hotkey** - defaults to `Ctrl+Shift+L` and can be re-recorded as an
   in-page fallback.
 - **Rendering Mode**:
@@ -119,7 +119,7 @@ Code blocks, form controls, and other non-prose content are skipped. WaspLine
 is reversible: turning it off restores the original DOM and text.
 
 When you turn WaspLine off with `Ctrl+Shift+L` in a cloaked tab, that tab keeps
-WaspLine off across navigation. Re-cloaking the tab clears the override.
+WaspLine off across navigation until you toggle it back on or uncloak the tab.
 
 ## PDF reader
 

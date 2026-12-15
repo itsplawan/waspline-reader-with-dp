@@ -10,8 +10,8 @@ Install:
 3. Click "Load unpacked" and select this folder.
 
 Shortcuts:
-- Ctrl+Shift+K  Toggle DP cloak + WaspLine
-- Ctrl+Shift+L  Toggle WaspLine alone
+- Ctrl+Shift+K  Toggle DP cloak
+- Ctrl+Shift+L  Toggle WaspLine
 - Alt+P         Toggle Paranoid cloak
 
 WaspLine and PDF settings are in Options -> WaspLine.

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.49.5 — 2026-12-15
+
+- **Cloak is independent of WaspLine.** `Ctrl+Shift+K` now only cloaks the page;
+  WaspLine gradients no longer auto-apply with the cloak. `Ctrl+Shift+L` toggles
+  WaspLine on its own (now a native in-page handler, so it works even where the
+  browser reserves the combination, like `Ctrl+Shift+L` on Brave).
+- Cloaking clears any WaspLine gradient, so a cloaked tab is always
+  gradient-free — including in Global mode.
+- **Page chrome stays hidden on dynamic pages.** The fake tab title and blank
+  favicon are re-applied continuously, so apps like Gmail that rewrite their
+  title and favicon after load can no longer reveal them.
+- Fixed a race in context-menu setup that logged "Cannot create item with
+  duplicate id" errors on the extension's Errors page.
+- Removed the "Apply With Cloak" option and updated the shortcuts docs.
+
 ## 0.49.4 — 2026-12-09
 
 - Sharpened PDF page rendering. Pages are now rasterised above the display

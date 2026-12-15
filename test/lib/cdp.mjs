@@ -108,15 +108,37 @@ export async function openTarget(port, url) {
 
 // The unpacked extension ID is derived from its install path, so it differs
 // between machines. Read it from the running service worker instead of
-// hard-coding it.
+// hard-coding it. Verify the manifest name so a browser's built-in extension
+// (also served from /js/background.js) is not mistaken for ours.
+const EXTENSION_NAME = "Decreased Productivity + WaspLine Reader";
+
 export async function detectExtensionId(port) {
   const targets = await listTargets(port);
-  const worker = targets.find(
+  const workers = targets.filter(
     (t) => t.type === "service_worker" && /\/js\/background\.js$/.test(t.url)
   );
-  if (worker) return new URL(worker.url).host;
-  const page = targets.find((t) => t.url.startsWith("chrome-extension://"));
-  if (page) return new URL(page.url).host;
+  for (const worker of workers) {
+    let host;
+    try {
+      host = new URL(worker.url).host;
+    } catch {
+      continue;
+    }
+    const cdp = new CDP(worker.webSocketDebuggerUrl);
+    try {
+      await cdp.connect();
+      await cdp.send("Runtime.enable");
+      const name = await cdp.evaluate(
+        undefined,
+        "chrome.runtime.getManifest().name"
+      );
+      if (name === EXTENSION_NAME) return host;
+    } catch {
+      // Not our worker, or it stopped between listing and connecting.
+    } finally {
+      cdp.close();
+    }
+  }
   return null;
 }
 

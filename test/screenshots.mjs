@@ -116,7 +116,6 @@ async function main() {
     s_link: "000099",
     s_table: "cccccc",
     wpEnable: "true",
-    wpFollowCloak: "true",
     wpColor1: "#0000FF",
     wpColor2: "#FF0000",
     wpUseDpText: "true",
