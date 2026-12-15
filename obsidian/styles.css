@@ -43,10 +43,22 @@ body.waspline-line .markdown-preview-view .callout :is(p, li) {
    top bar with the WaspLine and Invert toggles.
    --------------------------------------------------------------------------- */
 
+/* The top bar is a sibling of the scroller, so the scroller takes the height
+   that is left instead of the reading view's full height. */
+.markdown-reading-view {
+  display: flex;
+  flex-direction: column;
+}
+
+.markdown-reading-view > .markdown-preview-view {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .wl-md-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 50;
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 4px;

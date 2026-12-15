@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.2
+
+- Fixed Markdown colours on a light surface: with the app on its dark theme and
+  the surface set to light, the palette was still resolved against the app, so
+  the page got the dark-page colours — a gradient fading to near-white, which
+  made Reading view and the editor illegible. The surface now decides the
+  palette, so white paper gets the dark text and the un-lifted colours.
+- Moved the Reading view top bar out of the scrolling page and into the view
+  header area. It used to sit inside the padded scroller, which left a strip
+  above it that the note showed through.
+
 ## 0.5.1
 
 - Fixed the PDF view on mobile: a zoomed page is wider than the screen, but the

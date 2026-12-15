@@ -83,7 +83,9 @@ export function apply(plugin) {
   const lineMode = s.enabled && s.mode === "line";
   const fade = fadePercent(s.gradientSize);
   const theme = readTheme(plugin);
-  const pal = resolvePalette(s, theme);
+  // The surface is a plugin decision, not a theme one, so it decides the
+  // palette: a forced white page must never get the dark-page lift.
+  const pal = resolvePalette(s, theme, markdownSurfaceDark(plugin));
 
   body.classList.toggle("waspline-line", lineMode && inReading);
   body.classList.toggle("waspline-live", s.enabled && inEditing);
@@ -110,7 +112,7 @@ export function apply(plugin) {
   }
 
   const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
-  const container = view && view.getMode() === "preview" ? view.previewMode.containerEl : null;
+  const container = view && view.getMode() === "preview" ? surfaceElement(view) : null;
 
   if (!container || !container.isConnected) {
     W.reset();
@@ -645,10 +647,9 @@ export function teardown(plugin) {
   ]) {
     for (const el of document.querySelectorAll(selector)) {
       el.classList.remove("wl-surface-light", "wl-surface-dark");
-      const bar = el.querySelector(":scope > .wl-md-toolbar");
-      if (bar) bar.remove();
     }
   }
+  for (const bar of document.querySelectorAll(".wl-md-toolbar")) bar.remove();
 
   const body = document.body;
   body.classList.remove("waspline-line", "waspline-live", "waspline-headings");
@@ -699,13 +700,19 @@ export function pageColors(el) {
 }
 
 /** The colours as they should actually be drawn, matching the extension. */
-export function resolvePalette(s, theme) {
+export function resolvePalette(s, theme, surfaceDark) {
   const bg = hexToRgb(theme.background) || { r: 255, g: 255, b: 255 };
-  const isDark = luminance(bg) < 0.18;
+  // The caller may know the surface better than the DOM does (the reading view
+  // is a transparent wrapper, so measuring it lands on the app's chrome).
+  const isDark = typeof surfaceDark === "boolean" ? surfaceDark : luminance(bg) < 0.18;
 
   let c1 = hexToRgb(s.colors[0]) || { r: 0, g: 0, b: 255 };
   let c2 = hexToRgb(s.colors[1]) || { r: 255, g: 0, b: 0 };
-  let base = hexToRgb(s.textColor || theme.textColor) || { r: 0, g: 0, b: 0 };
+  let base = hexToRgb(s.textColor) || hexToRgb(theme.textColor) || surfaceBase(isDark);
+
+  // A measured text colour can come from the app's chrome rather than the page.
+  // When it is on the wrong side of the surface, fall back to the surface's own.
+  if (!s.textColor && luminance(base) > 0.5 !== isDark) base = surfaceBase(isDark);
 
   // paletteFor(): on a dark page the extension lifts the colours 45% toward
   // white and the base 88%, or a saturated blue sits at ~1.8:1 contrast and
@@ -717,6 +724,11 @@ export function resolvePalette(s, theme) {
   }
 
   return { c1: rgbToHex(c1), c2: rgbToHex(c2), base: rgbToHex(base), isDark };
+}
+
+/** The text colour the plugin's own surfaces are drawn with. */
+function surfaceBase(isDark) {
+  return isDark ? { r: 232, g: 234, b: 237 } : { r: 30, g: 30, b: 30 };
 }
 
 /** Whether the Obsidian app is on its dark theme. */
@@ -751,16 +763,25 @@ function applyMarkdownSurface(plugin) {
 
 /**
  * A slim top bar on the Reading view with the same toggles as the PDF view.
- * Reading view virtualises the sizer's children, never the preview container
- * itself, so the bar is inserted as the container's first child and survives
- * scrolling. It is re-checked on every apply pass.
+ *
+ * It is inserted *beside* the scroller, as the first child of the reading view,
+ * not inside `.markdown-preview-view`. That scroller is padded (and the padding
+ * is bigger on phones), so a sticky bar inside it stops at the padding edge and
+ * leaves a strip above it where the note shows through. As a sibling in the
+ * reading view's flex column the bar is a fixed strip under the app header and
+ * the scroller gets what is left. It is re-checked on every apply pass.
  */
 function ensureMarkdownToolbar(plugin) {
   const s = plugin.settings;
   const dark = markdownSurfaceDark(plugin);
   for (const el of document.querySelectorAll(".markdown-preview-view")) {
     if (!el.isConnected) continue;
-    let bar = el.querySelector(":scope > .wl-md-toolbar");
+    const scroller = el;
+    const host =
+      el.parentElement && el.parentElement.classList.contains("markdown-reading-view")
+        ? el.parentElement
+        : el;
+    let bar = host.querySelector(":scope > .wl-md-toolbar");
     if (!bar) {
       bar = document.createElement("div");
       bar.className = "wl-md-toolbar";
@@ -787,7 +808,7 @@ function ensureMarkdownToolbar(plugin) {
 
       bar.appendChild(wasp);
       bar.appendChild(invert);
-      el.insertBefore(bar, el.firstChild);
+      host.insertBefore(bar, host === scroller ? scroller.firstChild : scroller);
     }
     const [waspBtn, invertBtn] = bar.children;
     waspBtn.setAttribute("aria-pressed", String(s.enabled));
@@ -795,14 +816,29 @@ function ensureMarkdownToolbar(plugin) {
   }
 }
 
+/**
+ * The element that actually carries the surface (background/text/border), for
+ * whichever mode the view is in. Reading view's own container is a transparent
+ * wrapper, so measuring it picks up the app's chrome instead of the page.
+ */
+function surfaceElement(view) {
+  if (!view) return null;
+  const root = view.containerEl;
+  if (!root) return null;
+  return view.getMode() === "preview"
+    ? root.querySelector(".markdown-preview-view")
+    : root.querySelector(".markdown-source-view.mod-cm6");
+}
+
 /** The view whose surface the colours should contrast against. */
-function readTheme(plugin) {  const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
-  let el = null;
-  if (view) {
-    el = view.getMode() === "preview" ? view.previewMode.containerEl : view.contentEl;
-  }
+function readTheme(plugin) {
+  const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
+  let el = surfaceElement(view);
   if (!el || !el.isConnected) {
-    el = document.querySelector(".markdown-preview-view") || document.body;
+    el =
+      document.querySelector(".markdown-preview-view") ||
+      document.querySelector(".markdown-source-view.mod-cm6") ||
+      document.body;
   }
   return pageColors(el);
 }

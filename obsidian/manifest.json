@@ -1,7 +1,7 @@
 {
   "id": "waspline-reader",
   "name": "WaspLine Reader",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "minAppVersion": "1.15.1",
   "description": "Color-gradient reading for Markdown notes and PDFs.",
   "author": "Plawan",
