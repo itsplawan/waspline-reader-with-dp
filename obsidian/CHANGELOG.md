@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- Fixed the PDF view on mobile: a zoomed page is wider than the screen, but the
+  reader only allowed vertical scrolling, so the text to the right could not be
+  reached. The page now scrolls horizontally as well.
+
 ## 0.5.0
 
 - A small floating button in the corner: on a PDF it opens the document in

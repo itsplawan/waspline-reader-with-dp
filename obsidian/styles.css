@@ -297,8 +297,9 @@ body.waspline-line .markdown-preview-view .callout :is(p, li) {
   flex: 1 1 auto;
   min-height: 0;
   padding: 16px 20px 64px;
-  overflow-x: hidden;
+  overflow-x: auto;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   scrollbar-gutter: stable;
   touch-action: pan-x pan-y;
 }

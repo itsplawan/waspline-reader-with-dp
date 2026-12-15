@@ -9,6 +9,15 @@ This release covers **Markdown notes** in Reading view and the editor, plus a
 **PDF reader** that paints the same gradient into the page while keeping the
 original layout and fonts.
 
+- Reading view and the PDF view carry a small top bar with **WaspLine** and
+  **Invert** toggles; Invert switches the surface between light and dark
+  without changing Obsidian's theme.
+- A **floating button** in the corner toggles WaspLine on a note or opens a PDF
+  in the reader, and opening a PDF reuses the tab it is already open in, so no
+  duplicate is left behind.
+- The PDF reader keeps the original page layout, supports pinch / trackpad /
+  Ctrl+wheel zoom, and scrolls in both directions on touch screens.
+
 | Reading view (dark) | Reading view (light) |
 | --- | --- |
 | ![Reading view with a blue-to-red gradient per line](screenshots/reading-dark.png) | ![Reading view forced onto a light surface](screenshots/reading-light.png) |
